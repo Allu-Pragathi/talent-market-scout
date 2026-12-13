@@ -44,20 +44,44 @@ def _indian_city(location: str) -> str:
     return "bangalore" if city == "bengaluru" else city
 
 
+def _remote_location_eligible(location: str, country: str) -> bool:
+    value = location.casefold().strip()
+    if not value or value == "remote" or any(term in value for term in ("worldwide", "anywhere", "global", "apac")):
+        return True
+    if country == "IN":
+        return any(term in value for term in ("india", "indian", "asia pacific"))
+    # Keep broadly remote feeds only when they do not explicitly restrict another market.
+    restricted = ("us only", "usa only", "united states only", "canada only", "uk only", "europe only")
+    return not any(term in value for term in restricted)
+
+
 class JobsClient:
     def __init__(self, client: httpx.Client, provider: str):
-        if provider not in {"youth4work", "himalayas", "adzuna"}:
-            raise ValueError("Choose youth4work, himalayas, or adzuna as the jobs provider.")
+        if provider not in {"youth4work", "himalayas", "adzuna", "multi", "jobsforceindia", "jobicy", "remoteok"}:
+            raise ValueError("Unknown jobs provider.")
         self.client = client
         self.provider = provider
         self.himalayas_key = getenv("HIMALAYAS_API_KEY")
         self.remote_pages: dict[tuple[str, str, int], dict] = {}
         self.adzuna_id = getenv("ADZUNA_APP_ID")
         self.adzuna_key = getenv("ADZUNA_APP_KEY")
+        self.children = {}
+        self.last_errors: list[str] = []
+        if provider == "multi":
+            self.children = {name: JobsClient(client, name) for name in
+                             ("youth4work", "jobsforceindia", "himalayas", "jobicy", "remoteok")}
         if provider == "adzuna" and not (self.adzuna_id and self.adzuna_key):
             raise ValueError("Set ADZUNA_APP_ID and ADZUNA_APP_KEY in .env.")
 
     def scope(self, plan: SearchPlan) -> str:
+        if self.provider == "multi":
+            if plan["country_code"] == "IN" and plan.get("work_mode") != "remote":
+                return ("India city sample from Youth4work and JobsForce India. JobsForce India supports city and work-mode filters. "
+                        "Remote-only sources are added only for remote requests; Firecrawl/Hirebase remains the seven-day fallback.")
+            if plan.get("work_mode") != "remote":
+                return "No configured public source provides reliable local postings for this country and work mode. Specify a remote role or an India city search."
+            return ("Remote sample from JobsForce India, Himalayas, Jobicy, and Remote OK where eligible for the requested country. "
+                    "These are remote feeds and do not represent local on-site vacancies; Firecrawl/Hirebase remains the seven-day fallback.")
         if self.provider == "himalayas":
             return (
                 f"Himalayas (https://himalayas.app) supplies remote postings available in "
@@ -67,9 +91,19 @@ class JobsClient:
             return f"Youth4work postings for {plan['location']}. The public feed covers Indian cities."
         return f"Adzuna postings for {plan['location']}, {plan['country_code']}."
 
+    def _sources(self, plan: SearchPlan) -> list["JobsClient"]:
+        if self.provider != "multi":
+            return [self]
+        mode, country = plan.get("work_mode"), plan["country_code"]
+        if country == "IN" and mode != "remote":
+            return [self.children["jobsforceindia"], self.children["youth4work"]] if mode is None else [self.children["jobsforceindia"]]
+        if mode == "remote":
+            return [self.children[n] for n in ("jobsforceindia", "himalayas", "jobicy", "remoteok")]
+        return []
+
     def _request(
         self, url: str, *, params: dict | None = None, headers: dict | None = None, body: dict | None = None,
-    ) -> dict:
+    ) -> Any:
         try:
             if body is None:
                 response = self.client.get(url, params=params, headers=headers)
@@ -87,12 +121,54 @@ class JobsClient:
             raise JobsError(f"{self.provider}: could not reach the API.") from None
         except ValueError:
             raise JobsError(f"{self.provider}: invalid JSON response.") from None
-        if not isinstance(payload, dict):
+        if not isinstance(payload, (dict, list)):
             raise JobsError(f"{self.provider}: unexpected API response.")
         return payload
 
     def search(self, plan: SearchPlan, title: str, page: int) -> list[Posting]:
-        if self.provider == "himalayas":
+        if self.provider == "multi":
+            self.last_errors = []
+            merged: list[Posting] = []
+            seen: set[str] = set()
+            sources = self._sources(plan)
+            if not sources:
+                self.last_errors.append("No configured source covers this location and work mode.")
+            for source in sources:
+                try:
+                    for posting in source.search(plan, title, page):
+                        if posting["url"] not in seen:
+                            seen.add(posting["url"])
+                            merged.append(posting)
+                except JobsError as error:
+                    self.last_errors.append(str(error))
+            if not merged and self.last_errors:
+                raise JobsError("; ".join(self.last_errors))
+            return merged
+
+        if self.provider == "jobsforceindia":
+            if plan["country_code"] != "IN":
+                raise JobsError("JobsForce India covers India only.")
+            params: dict[str, Any] = {"q": title, "city": plan["location"], "page": page, "per_page": 20}
+            if plan.get("work_mode"):
+                params["work_mode"] = {"on-site": "onsite"}.get(plan["work_mode"], plan["work_mode"])
+            age = (date.fromisoformat(plan["end_date"]) - date.fromisoformat(plan["start_date"])).days
+            params["posted_within_days"] = min(30, max(1, age))
+            payload = self._request("https://jobsforceindia.com/api/public/v1/jobs", params=params)
+            rows = payload.get("results") if isinstance(payload, dict) else None
+        elif self.provider == "jobicy":
+            if plan["country_code"] == "IN":
+                geo = "apac"
+            else:
+                geo = "anywhere"
+            payload = self._request("https://jobicy.com/api/jobs", params={"count": 50, "tag": title, "geo": geo})
+            rows = payload.get("jobs") if isinstance(payload, dict) else None
+        elif self.provider == "remoteok":
+            payload = self._request("https://remoteok.com/api", params={"tag": re.sub(r"[^a-z0-9-]", "", title.casefold().replace(" ", "-"))},
+                                    headers={"User-Agent": "TalentMarketScout/1.0 (job research)"})
+            rows = payload[1:] if isinstance(payload, list) else None
+            if rows is not None:
+                rows = [r for r in rows if isinstance(r, dict) and _remote_location_eligible(_text(r.get("location")), plan["country_code"])]
+        elif self.provider == "himalayas":
             page_key = (title, plan["country_code"], page)
             if page_key not in self.remote_pages:
                 headers = {"Authorization": f"Bearer {self.himalayas_key}"} if self.himalayas_key else None
@@ -141,6 +217,8 @@ class JobsClient:
         for row in rows:
             if not isinstance(row, dict):
                 continue
+            if self.provider == "jobicy" and not _remote_location_eligible(_text(row.get("jobGeo")), country):
+                continue
             expires = _date(row.get("expiryDate")) if self.provider == "himalayas" else None
             if expires and expires < plan["end_date"]:
                 continue
@@ -167,6 +245,39 @@ class JobsClient:
             currency = _text(row.get("currency")).upper()
             period = _text(row.get("salaryPeriod"))
             predicted = None
+        elif self.provider == "jobsforceindia":
+            title = _text(row.get("title"))
+            hiring = row.get("hiring") if isinstance(row.get("hiring"), dict) else {}
+            employer = _text(hiring.get("display")) or ("Recruitment agency" if hiring.get("type") == "agency" else "Unknown employer")
+            place = row.get("location") if isinstance(row.get("location"), dict) else {}
+            location = ", ".join(filter(None, [_text(place.get("city")), _text(place.get("state")), _text(place.get("country"))]))
+            url = _text(row.get("url")) or _text(row.get("apply_url"))
+            identifier = str(row.get("id") or url)
+            posted = _date(row.get("posted_date"))
+            salary = row.get("salary") if isinstance(row.get("salary"), dict) else {}
+            low, high = _salary(salary.get("min")), _salary(salary.get("max"))
+            currency, period, predicted = _text(salary.get("currency")).upper(), _text(salary.get("period")), False if low else None
+        elif self.provider == "jobicy":
+            title = _text(row.get("jobTitle"))
+            url = _text(row.get("url"))
+            identifier = str(row.get("id") or url)
+            employer = _text(row.get("companyName"))
+            location = "Remote — " + (_text(row.get("jobGeo")) or "location not specified")
+            posted = _date(row.get("pubDate"))
+            description = _text(row.get("jobDescription"))
+            low, high = _salary(row.get("salaryMin")), _salary(row.get("salaryMax"))
+            currency = _text(row.get("salaryCurrency")).upper()
+            period, predicted = _text(row.get("salaryPeriod")), False if low else None
+        elif self.provider == "remoteok":
+            title = _text(row.get("position"))
+            description = _text(row.get("description"))
+            url = _text(row.get("url"))
+            identifier = str(row.get("id") or url)
+            employer = _text(row.get("company"))
+            location = "Remote — " + (_text(row.get("location")) or "location not specified")
+            posted = _date(row.get("date"))
+            low, high = _salary(row.get("salary_min")), _salary(row.get("salary_max"))
+            currency, period, predicted = "", "", False if low else None
         elif self.provider == "youth4work":
             url = _text(row.get("url"))
             raw_id = row.get("id")

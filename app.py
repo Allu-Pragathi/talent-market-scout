@@ -78,7 +78,7 @@ def run(payload: RunInput) -> dict:
                 thread = saved["thread"]
                 database.deserialize(base64.b64decode(saved["checkpoint"]))
             config = {"configurable": {"thread_id": thread}, "recursion_limit": 30}
-            graph = build_graph(web_model(gemini), JobsClient(http, "youth4work"),
+            graph = build_graph(web_model(gemini), JobsClient(http, "multi"),
                                 firecrawl_key=firecrawl, checkpointer=SqliteSaver(database))
             response = graph.invoke(Command(resume=text) if payload.resume_token else {"original_request": text}, config)
             if response.get("__interrupt__"):

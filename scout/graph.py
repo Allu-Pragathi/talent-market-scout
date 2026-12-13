@@ -89,6 +89,7 @@ is already included. Return an empty list if unsure."""),
             titles=titles,
             location=request["location"],
             country_code=request["country_code"],
+            work_mode=request["work_mode"],
             start_date=(end - timedelta(days=LOOKBACK_DAYS[attempt])).isoformat(),
             end_date=end.isoformat(),
             target=target,
@@ -135,6 +136,11 @@ is already included. Return an empty list if unsure."""),
                 notes.append("The selected provider does not guarantee the requested work-mode filter.")
             if request["seniority"]:
                 notes.append("The requested seniority is a search preference. Titles and ads may omit seniority.")
+            if jobs.provider == "multi" and not jobs._sources(plan):
+                errors.append("No configured public source covers this country and work mode; no postings were searched.")
+                return {"postings": existing, "notes": notes, "attempts": [*state.get("attempts", []), {
+                    "plan": plan, "queries": query_log, "new_postings": 0, "errors": errors,
+                }]}
 
         decision = model.bind_tools([search_jobs]).invoke([
             ("system", """You gather evidence from the public jobs API. Use search_jobs to
@@ -174,6 +180,7 @@ target, request enough distinct pages to approach it within max_calls."""),
             query_log.append({"title": title, "page": page})
             try:
                 postings = search_jobs.invoke({"title": title, "page": page})
+                errors.extend(jobs.last_errors)
             except (JobsError, ValidationError) as error:
                 errors.append(str(error) if isinstance(error, JobsError) else "Invalid search arguments.")
                 if isinstance(error, JobsError) and "HTTP 429" in str(error):
@@ -214,14 +221,14 @@ target, request enough distinct pages to approach it within max_calls."""),
 
     def recent_fallback(state: ScoutState) -> dict:
         request, plan = state["request"], state["plan"]
-        if jobs.provider != "youth4work" or request["country_code"] != "IN":
+        if jobs.provider not in {"youth4work", "multi"} or request["country_code"] != "IN":
             return {}
         end = plan["end_date"]
         if any(p["posted_date"] and recent_start(end) <= p["posted_date"] <= end for p in state["postings"]):
             return {}
         notes = list(state["notes"])
         if not firecrawl_key:
-            notes.append("Youth4work had no verified postings in the last seven days. Firecrawl fallback requires FIRECRAWL_API_KEY.")
+            notes.append("The job feeds had no verified postings in the last seven days. Firecrawl/Hirebase fallback requires FIRECRAWL_API_KEY.")
             return {"notes": notes}
         try:
             recent = search_recent(jobs.client, firecrawl_key, request, end)

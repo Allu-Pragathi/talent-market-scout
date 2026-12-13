@@ -27,6 +27,7 @@ class SearchPlan(TypedDict):
     titles: list[str]
     location: str
     country_code: str
+    work_mode: Literal["remote", "hybrid", "on-site"] | None
     start_date: str
     end_date: str
     target: int
