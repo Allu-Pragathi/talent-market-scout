@@ -22,25 +22,25 @@ class FixtureJobs(JobsClient):
 
 class WebTests(unittest.TestCase):
     def test_clarification_survives_a_separate_http_request(self):
-        config = {"VERCEL": "1", "SCOUT_WEB_SECRET": Fernet.generate_key().decode(), "SCOUT_ACCESS_CODE": ""}
+        config = {"VERCEL": "1", "SCOUT_WEB_SECRET": Fernet.generate_key().decode(), "GEMINI_API_KEY": "fixture"}
         with patch.dict(os.environ, config), patch.object(web, "web_model", lambda key: ScriptedModel()), \
                 patch.object(web, "JobsClient", FixtureJobs), TestClient(web.app) as client:
             self.assertEqual(client.get("/").status_code, 200)
-            clear = client.post("/api/run", json={"text": "Data Analyst, Bangalore", "gemini_key": "fixture"})
+            clear = client.post("/api/run", json={"text": "Data Analyst, Bangalore"})
             self.assertEqual(clear.status_code, 200, clear.text)
             self.assertEqual(clear.json()["brief"]["demand"]["posting_count"], 1)
 
-            paused = client.post("/api/run", json={"text": "Engineer, Karnataka", "gemini_key": "fixture"})
+            paused = client.post("/api/run", json={"text": "Engineer, Karnataka"})
             self.assertEqual(paused.status_code, 200, paused.text)
             self.assertEqual(paused.json()["status"], "clarification")
             answer = "Software Engineer in Bangalore"
             resumed = client.post("/api/run", json={
-                "text": answer, "gemini_key": "fixture", "resume_token": paused.json()["resume_token"],
+                "text": answer, "resume_token": paused.json()["resume_token"],
             })
             self.assertEqual(resumed.status_code, 200, resumed.text)
             brief = resumed.json()["brief"]
             self.assertEqual(brief["run_notes"]["clarification"][0]["answer"], answer)
             self.assertEqual(brief["demand"]["posting_count"], 1)
 
-            invalid = client.post("/api/run", json={"text": answer, "gemini_key": "fixture", "resume_token": "invalid"})
+            invalid = client.post("/api/run", json={"text": answer, "resume_token": "invalid"})
             self.assertEqual(invalid.status_code, 400)

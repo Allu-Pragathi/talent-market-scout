@@ -5,34 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Talent Market Scout</title>
 <style>
-:root{color-scheme:light;font-family:system-ui,sans-serif;background:#f3f1e8;color:#202b26;line-height:1.55}
-*{box-sizing:border-box}body{margin:0}main{max-width:940px;margin:auto;padding:36px 24px 64px}
-header{border-bottom:1px solid #c7cbbf;padding:16px 0 30px;margin-bottom:26px}
-h1,h2,h3,p{margin-top:0}h1{font-family:Georgia,serif;font-weight:500;font-size:clamp(2.4rem,7vw,4.5rem);line-height:1.02;letter-spacing:-.055em;margin-bottom:10px}
-header p,.muted{color:#45564d}header p{margin-bottom:0}
-.panel{background:#fffef8;border:1px solid #cad1c6;border-radius:14px;padding:22px;margin-bottom:18px}
-label{display:block;font-weight:650;margin-bottom:5px}input,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid #7b8d80;border-radius:7px;background:#fff;color:#17251c}
-textarea{resize:vertical;min-height:92px}button{font:inherit;font-weight:650;cursor:pointer;border:0;border-radius:7px;padding:9px 14px;background:#194933;color:white}
-button:disabled{opacity:.55;cursor:wait}.secondary{background:#e6ebe0;color:#20362a}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:13px;margin:10px 0 16px}
-#notice{margin:8px 0;color:#663827}#notice:empty{display:none}[hidden]{display:none!important}
-h2{font-size:1.4rem}h3{font-size:1.04rem;margin-bottom:6px}a{color:#145034;overflow-wrap:anywhere}ul{margin-top:6px;padding-left:22px}
-.metric{padding:12px;border-radius:8px;background:#eaf0e4}.metric span{display:block;font-size:1.65rem;color:#103f2a;font-weight:650}
-.evidence{margin-bottom:16px}.readout{color:#45564d;font-size:.94rem}.group{margin-top:19px}
-summary{cursor:pointer;font-weight:650}details{margin-top:14px}textarea:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #387c55;outline-offset:2px}
+:root{color-scheme:light;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#f4f6fa;color:#17233d;line-height:1.5}
+*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:28px 24px 64px}
+header{padding:18px 0 26px;margin-bottom:20px;display:flex;align-items:end;justify-content:space-between;gap:24px}
+h1,h2,h3,p{margin-top:0}h1{font-weight:750;font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.03;letter-spacing:-.055em;margin-bottom:8px}
+header p,.muted{color:#66738b}header p{margin:0}.eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:.72rem;font-weight:750;color:#536ce1;margin-bottom:8px}
+.panel{background:#fff;border:1px solid #e1e6ef;border-radius:16px;padding:22px;margin-bottom:18px;box-shadow:0 8px 26px #1c2b4610}
+label{display:block;font-weight:650;margin-bottom:5px}textarea{font:inherit;width:100%;padding:12px 14px;border:1px solid #c9d2e1;border-radius:10px;background:#fff;color:#17233d}
+textarea{resize:vertical;min-height:82px}button{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:9px;padding:10px 16px;background:#4c5fe5;color:white}
+button:disabled{opacity:.55;cursor:wait}.secondary{background:#edf0ff;color:#3445b4}.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:13px;margin:12px 0 16px}
+#notice{margin:8px 0;color:#a13c31}#notice:empty{display:none}[hidden]{display:none!important}
+h2{font-size:1.35rem}h3{font-size:1rem;margin-bottom:6px}a{color:#3d50c8;overflow-wrap:anywhere}ul{margin-top:6px;padding-left:22px}
+.metric{padding:15px;border-radius:12px;background:#f3f5fb;border:1px solid #e8ebf5;color:#5c6880;font-size:.88rem}.metric span{display:block;font-size:1.9rem;line-height:1.15;color:#1d2a47;font-weight:760;margin-top:6px}
+.readout{color:#66738b;font-size:.9rem}.group{margin-top:22px}.viz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:17px}.viz{padding:18px;border:1px solid #e5e9f1;border-radius:13px;background:#fcfdff}.viz h3{font-size:1rem;margin-bottom:14px}.bar-row{display:grid;grid-template-columns:minmax(95px,1fr) 2fr auto;align-items:center;gap:10px;margin:12px 0;font-size:.9rem}.bar-track{height:10px;border-radius:99px;background:#edf0f6;overflow:hidden}.bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#6577f1,#39b8a4)}.bar-num{font-weight:700;min-width:26px;text-align:right}.salary-track{height:20px;background:#edf0f6;border-radius:99px;position:relative;margin:22px 0 8px}.salary-range{position:absolute;height:100%;background:linear-gradient(90deg,#697cf1,#39b8a4);border-radius:99px}.axis{display:flex;justify-content:space-between;color:#738099;font-size:.8rem}.signal{padding:16px 18px;border-left:4px solid #6577f1;background:#f4f6ff;border-radius:0 12px 12px 0;margin:16px 0}.signal strong{display:block;font-size:1.13rem;margin-bottom:4px}.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#edf0ff;color:#3d50c8;font-size:.78rem;font-weight:700}.outlook{display:flex;align-items:center;gap:12px}.source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px}.source-card{border:1px solid #e5e9f1;padding:12px;border-radius:10px}.source-card small{display:block;color:#66738b;margin-top:5px}summary{cursor:pointer;font-weight:700}details{margin-top:20px}textarea:focus-visible,button:focus-visible{outline:3px solid #7181f1;outline-offset:2px}
+@media(max-width:600px){main{padding:18px 14px 40px}header{display:block}.panel{padding:17px}.viz-grid{grid-template-columns:1fr}.bar-row{grid-template-columns:90px 1fr auto}}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Talent Market Scout</h1><p>Turn a role and location into a hiring brief backed by job postings.</p></header>
+<header><div><div class="eyebrow">AI hiring intelligence</div><h1>Talent Market Scout</h1><p>Turn a role and location into a hiring brief backed by real job postings.</p></div><span class="pill">Live market signals</span></header>
 <section class="panel" aria-labelledby="search-heading">
 <h2 id="search-heading">Search the hiring market</h2>
 <form id="run">
-  <div id="credentials" class="grid" hidden>
-    <div id="gemini-field"><label for="gemini">Gemini API key</label><input id="gemini" type="password" autocomplete="off"></div>
-    <div id="firecrawl-field"><label for="firecrawl">Firecrawl API key <span class="muted">(optional)</span></label><input id="firecrawl" type="password" autocomplete="off"></div>
-    <div id="access-field" hidden><label for="access">Demo access code</label><input id="access" type="password" autocomplete="off"></div>
-  </div>
   <label for="request">Hiring request</label>
   <textarea id="request" maxlength="1000" placeholder="Data Analyst in Bangalore"></textarea>
   <div id="clarification" hidden><h3>Clarify the request</h3><ul id="questions"></ul><label for="answer">Your answer</label><textarea id="answer" maxlength="1000"></textarea></div>
@@ -69,41 +64,25 @@ function download(content, filename, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function display(data) {
-  const b = data.brief, panel = get('result');
-  panel.replaceChildren();
-  const heading = node('h2', b.role + ' in ' + b.location);
-  heading.id = 'result-heading'; heading.tabIndex = -1;
-  panel.append(heading, node('p', b.summary.join(' ')));
-  const metrics = node('div', undefined, 'grid');
-  for (const [label, value] of [['Postings analyzed', b.demand.posting_count], ['Posted in last 7 days', b.demand.posted_in_last_7_days], ['Disclosed pay', b.compensation.disclosed_count]]) {
-    const card = node('div', label, 'metric'); card.append(node('span', value)); metrics.append(card);
-  }
-  panel.append(metrics, node('p', b.run_notes.provider_scope, 'readout'));
-  group(panel, 'Findings', b.insights.map(i => i.statement + ' [' + i.confidence + ' confidence, ' + i.posting_count + ' postings]'));
-  const r = b.recommendations, c = b.compensation;
-  group(panel, 'Recommendations', [
-    'Suggested job title: ' + r.job_title,
-    'Salary band: ' + (r.salary_band ? r.salary_band.currency + ' ' + r.salary_band.minimum.toLocaleString() + '–' + r.salary_band.maximum.toLocaleString() + ' annually' : r.salary_rationale),
-    'Comparable pay: ' + (c.median === null ? 'unavailable' : c.currency + ' ' + c.median.toLocaleString() + ' median annually'),
-    'Skills to feature: ' + (r.skills.join(', ') || 'No skills appeared in multiple postings.')
-  ]);
-  panel.append(node('h3', 'Hiring outlook'), node('p', b.hiring_outlook.rating + '. ' + b.hiring_outlook.reason));
-  const details = node('details'), list = node('ul');
-  details.append(node('summary', 'Source postings (' + b.sources.length + ')'));
-  for (const source of b.sources) {
-    const li = node('li'), link = node('a', source.title + ' · ' + source.employer);
-    try { const url = new URL(source.url); if (['http:', 'https:'].includes(url.protocol)) link.href = url.href; } catch {}
-    link.target = '_blank'; link.rel = 'noopener noreferrer';
-    li.append(link, document.createTextNode(' · ' + (source.posted_date || 'Date unavailable') + ' · ' + (source.source || 'Source unavailable')));
-    list.append(li);
-  }
-  details.append(list); panel.append(details);
-  group(panel, 'Run notes', [...b.run_notes.clarification.map(q => q.questions.join(' ') + ' ' + q.answer), ...b.run_notes.assumptions]);
-  const downloads = node('div', undefined, 'toolbar');
-  for (const [label, file, value, type] of [['Download Markdown', 'brief.md', data.markdown, 'text/markdown'], ['Download JSON', 'brief.json', JSON.stringify(b, null, 2), 'application/json']]) {
-    const button = node('button', label, 'secondary'); button.onclick = () => download(value, file, type); downloads.append(button);
-  }
-  panel.append(downloads); panel.hidden = false; heading.focus();
+  const b=data.brief,panel=get('result');panel.replaceChildren();
+  panel.append(node('div','MARKET SNAPSHOT','eyebrow'));
+  const heading=node('h2',b.role+' · '+b.location);heading.id='result-heading';heading.tabIndex=-1;panel.append(heading);
+  const signal=node('div',undefined,'signal');signal.append(node('strong',b.hiring_outlook.rating+' hiring outlook'),node('span',b.summary.join(' ')));panel.append(signal);
+  const metrics=node('div',undefined,'grid');for(const [label,value] of [['Postings analyzed',b.demand.posting_count],['Fresh · last 7 days',b.demand.posted_in_last_7_days],['Pay disclosed',b.compensation.disclosed_count]]){const card=node('div',label,'metric');card.append(node('span',value));metrics.append(card)}panel.append(metrics,node('p',b.run_notes.provider_scope,'readout'));
+  const charts=node('div',undefined,'viz-grid'),skillViz=node('div',undefined,'viz');skillViz.append(node('h3','Skills in demand'));
+  const skills=(b.skills||[]).slice(0,6),skillMax=Math.max(1,...skills.map(s=>s.posting_count));
+  if(skills.length)for(const s of skills){const row=node('div',undefined,'bar-row');row.append(node('span',s.name));const track=node('div',undefined,'bar-track'),fill=node('div',undefined,'bar-fill');fill.style.width=(s.posting_count/skillMax*100)+'%';track.append(fill);row.append(track,node('span',String(s.posting_count),'bar-num'));skillViz.append(row)}else skillViz.append(node('p','No recurring skills found in this result set.','readout'));
+  const demandViz=node('div',undefined,'viz');demandViz.append(node('h3','Posting recency'));const buckets=[['Last 7 days',b.demand.posted_in_last_7_days],['Last 30 days',b.demand.posted_in_last_30_days],['Date unavailable',b.demand.unknown_date_count]],demandMax=Math.max(1,...buckets.map(x=>x[1]));
+  for(const [name,count] of buckets){const row=node('div',undefined,'bar-row');row.append(node('span',name));const track=node('div',undefined,'bar-track'),fill=node('div',undefined,'bar-fill');fill.style.width=(count/demandMax*100)+'%';track.append(fill);row.append(track,node('span',String(count),'bar-num'));demandViz.append(row)}charts.append(skillViz,demandViz);panel.append(charts);
+  const r=b.recommendations,c=b.compensation,pay=node('div',undefined,'viz group');pay.append(node('h3','Compensation signal'));
+  if(c.median!==null){const currency=c.currency||'INR',fmt=n=>currency+' '+Math.round(n).toLocaleString('en-IN');pay.append(node('p',fmt(c.median)+' annual median · '+c.comparable_count+' comparable postings'));if(c.lower_quartile!==null&&c.upper_quartile!==null){const low=Math.max(0,Math.min(100,c.lower_quartile/(c.upper_quartile*1.4)*100)),width=Math.max(5,Math.min(100-low,(c.upper_quartile-c.lower_quartile)/(c.upper_quartile*1.4)*100)),track=node('div',undefined,'salary-track'),range=node('div',undefined,'salary-range');range.style.left=low+'%';range.style.width=width+'%';track.append(range);pay.append(track);const axis=node('div',undefined,'axis');axis.append(node('span',fmt(c.lower_quartile)),node('span',fmt(c.upper_quartile)));pay.append(axis)}}else pay.append(node('p','Pay was not disclosed in the available postings. '+r.salary_rationale,'readout'));panel.append(pay);
+  group(panel,'Key findings',b.insights.map(i=>i.statement+' · '+i.posting_count+' postings · '+i.confidence+' confidence'));
+  group(panel,'Recommendations',['Suggested job title: '+r.job_title,'Salary band: '+(r.salary_band?r.salary_band.currency+' '+r.salary_band.minimum.toLocaleString()+'–'+r.salary_band.maximum.toLocaleString()+' annually':r.salary_rationale),'Comparable pay: '+(c.median===null?'unavailable':c.currency+' '+c.median.toLocaleString()+' median annually'),'Skills to feature: '+(r.skills.join(', ')||'No skills appeared in multiple postings.')]);
+  const outlook=node('div',undefined,'outlook');outlook.append(node('span',b.hiring_outlook.rating,'pill'),node('span',b.hiring_outlook.reason));panel.append(node('h3','Hiring outlook'),outlook);
+  const details=node('details'),list=node('div',undefined,'source-grid');details.append(node('summary','Source postings ('+b.sources.length+')'));
+  for(const source of b.sources){const li=node('div',undefined,'source-card'),link=node('a',source.title+' · '+source.employer);try{const url=new URL(source.url);if(['http:','https:'].includes(url.protocol))link.href=url.href}catch{}link.target='_blank';link.rel='noopener noreferrer';li.append(link,node('small',(source.location||'Location unavailable')+' · '+(source.posted_date||'Date unavailable')+' · '+(source.source||'Source unavailable')));list.append(li)}details.append(list);panel.append(details);
+  group(panel,'Run notes',[...b.run_notes.clarification.map(q=>q.questions.join(' ')+' '+q.answer),...b.run_notes.assumptions]);
+  const downloads=node('div',undefined,'toolbar');for(const [label,file,value,type] of [['Download Markdown','brief.md',data.markdown,'text/markdown'],['Download JSON','brief.json',JSON.stringify(b,null,2),'application/json']]){const button=node('button',label,'secondary');button.onclick=()=>download(value,file,type);downloads.append(button)}panel.append(downloads);panel.hidden=false;heading.focus();
 }
 function reset() {
   token = null; get('request').disabled = false;
@@ -115,12 +94,6 @@ get('reset').onclick = reset;
 for (const [id, value] of [['example', 'Data Analyst, Bangalore'], ['ambiguous', 'Engineer, Karnataka']]) {
   get(id).onclick = () => { reset(); get('request').value = value; get('request').focus(); };
 }
-fetch('/api/settings').then(r => r.json()).then(data => {
-  get('credentials').hidden = data.managed && !data.access_code_required;
-  get('gemini-field').hidden = data.managed;
-  get('firecrawl-field').hidden = data.managed;
-  get('access-field').hidden = !data.access_code_required;
-}).catch(() => { get('credentials').hidden = false; });
 get('run').addEventListener('submit', async event => {
   event.preventDefault();
   const text = get(token ? 'answer' : 'request').value.trim();
@@ -129,8 +102,7 @@ get('run').addEventListener('submit', async event => {
   get('notice').textContent = ''; get('status').textContent = 'Running the agent…';
   try {
     const response = await fetch('/api/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
-      text, resume_token:token, gemini_key:get('gemini').value || null,
-      firecrawl_key:get('firecrawl').value || null, access_code:get('access').value || null
+      text, resume_token:token
     })});
     const data = await response.json();
     if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'The run failed. Try again.');

@@ -1,5 +1,4 @@
 import base64
-import hmac
 import json
 import os
 import sqlite3
@@ -17,7 +16,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.errors import GraphRecursionError
 from langgraph.types import Command
 from openai import APIError
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field
 
 from scout.brief import MarketBrief, render_markdown
 from scout.graph import build_graph
@@ -33,25 +32,12 @@ app = FastAPI(title="Talent Market Scout", docs_url=None, redoc_url=None, openap
 class RunInput(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
     resume_token: str | None = Field(default=None, max_length=300_000)
-    gemini_key: SecretStr | None = None
-    firecrawl_key: SecretStr | None = None
-    access_code: SecretStr | None = None
 
 
 @app.get("/", response_class=HTMLResponse)
 def home() -> HTMLResponse:
     return HTMLResponse((ROOT / "scout" / "web.html").read_text(encoding="utf-8"),
                         headers={"Cache-Control": "no-store"})
-
-
-@app.get("/api/settings")
-def settings() -> dict:
-    access_code = bool(os.getenv("SCOUT_ACCESS_CODE"))
-    public_host = bool(os.getenv("VERCEL"))
-    return {
-        "managed": bool(os.getenv("GEMINI_API_KEY") and (access_code or not public_host)),
-        "access_code_required": access_code,
-    }
 
 
 def checkpoint_cipher() -> Fernet:
@@ -61,19 +47,11 @@ def checkpoint_cipher() -> Fernet:
     return Fernet(key.encode() if key else LOCAL_CHECKPOINT_KEY)
 
 
-def credentials(payload: RunInput) -> tuple[str, str | None]:
-    configured = os.getenv("SCOUT_ACCESS_CODE")
-    if configured:
-        supplied = payload.access_code.get_secret_value() if payload.access_code else ""
-        if not hmac.compare_digest(supplied.encode(), configured.encode()):
-            raise HTTPException(403, "Enter the correct demo access code.")
-    gemini = payload.gemini_key.get_secret_value().strip() if payload.gemini_key else ""
-    firecrawl = payload.firecrawl_key.get_secret_value().strip() if payload.firecrawl_key else ""
-    if configured or not os.getenv("VERCEL"):
-        gemini = gemini or os.getenv("GEMINI_API_KEY", "").strip()
-        firecrawl = firecrawl or os.getenv("FIRECRAWL_API_KEY", "").strip()
+def credentials() -> tuple[str, str | None]:
+    gemini = os.getenv("GEMINI_API_KEY", "").strip()
+    firecrawl = os.getenv("FIRECRAWL_API_KEY", "").strip()
     if not gemini:
-        raise HTTPException(400, "Enter a Gemini API key to run the agent.")
+        raise HTTPException(503, "The host has not configured the Gemini API key.")
     return gemini, firecrawl or None
 
 
@@ -90,7 +68,7 @@ def run(payload: RunInput) -> dict:
     text = payload.text.strip()
     if not text:
         raise HTTPException(400, "Enter a hiring request or an answer.")
-    gemini, firecrawl = credentials(payload)
+    gemini, firecrawl = credentials()
     cipher = checkpoint_cipher()
     try:
         with closing(sqlite3.connect(":memory:", check_same_thread=False)) as database, httpx.Client(timeout=9) as http:
