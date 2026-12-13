@@ -1,0 +1,12 @@
+langgraph==1.1.2
+langchain==1.2.12
+langchain-core>=1.2,<2
+langchain-openai==1.1.11
+langchain-ollama==1.0.1
+pydantic>=2.7,<3
+httpx==0.28.1
+python-dotenv==1.2.2
+fastapi>=0.128,<1
+uvicorn>=0.40,<1
+langgraph-checkpoint-sqlite==3.0.3
+cryptography>=46,<50

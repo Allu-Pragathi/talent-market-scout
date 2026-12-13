@@ -1,0 +1,289 @@
+import json
+import os
+import re
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+from dotenv import load_dotenv
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
+from langgraph.types import Command
+
+from scout.brief import SkillBatch
+from scout.graph import build_graph
+from scout.jobs import JobsClient
+from scout.state import HiringRequest, IntakeAssessment, TitleVariants
+
+
+class ScriptedModel:
+    """Returns predictable model responses without replacing LangGraph or its tool."""
+
+    def with_structured_output(self, schema):
+        if schema is SkillBatch:
+            return RunnableLambda(lambda _: SkillBatch(postings=[]))
+        if schema is IntakeAssessment:
+            return RunnableLambda(self.assess)
+        if schema is TitleVariants:
+            return RunnableLambda(lambda _: TitleVariants(titles=[]))
+        raise AssertionError(f"Unexpected output schema: {schema}")
+
+    def assess(self, messages):
+        payload = json.loads(messages[-1][1])
+        if payload["request"] == "Data Analyst, Bangalore":
+            return IntakeAssessment(request=HiringRequest(role="Data Analyst", location="Bangalore", country_code="IN"))
+        if payload["request"] == "Engineer, Karnataka":
+            if payload["clarifications"] and "Software Engineer" in payload["clarifications"][-1]["answer"]:
+                return IntakeAssessment(request=HiringRequest(
+                    role="Software Engineer", location="Bangalore", country_code="IN",
+                ))
+            return IntakeAssessment(questions=["What kind of engineer, and which city in Karnataka?"])
+        if payload["request"] == "Engineer, Texas":
+            if payload["clarifications"] and "Software Engineer" in payload["clarifications"][-1]["answer"]:
+                return IntakeAssessment(request=HiringRequest(
+                    role="Software Engineer", location="Austin, Texas", country_code="US",
+                ))
+            return IntakeAssessment(questions=["What kind of engineer, and which city in Texas?"])
+        raise AssertionError(f"Unexpected request: {payload['request']}")
+
+    def bind_tools(self, tools):
+        self.tool = tools[0]
+
+        def pick_search(messages):
+            plan = json.loads(messages[-1][1])
+            pages = [plan["max_page"]]
+            if plan["max_calls"] == 2 and "Youth4work" in plan["scope"]:
+                pages = [1, plan["max_page"]]
+            return AIMessage(content="", tool_calls=[{
+                "name": self.tool.name,
+                "args": {"title": plan["allowed_titles"][0], "page": page},
+                "id": f"search-{page}",
+            } for page in pages])
+
+        return RunnableLambda(pick_search)
+
+
+def config(thread_id):
+    return {"configurable": {"thread_id": thread_id}}
+
+
+def example_posting(title, slug):
+    return {
+        "title": title,
+        "companyName": "Fixture company",
+        "applicationLink": f"https://example.com/jobs/{slug}?utm_source=api",
+        "guid": slug,
+        "locationRestrictions": [],
+        "pubDate": 1796256000,
+        "salaryPeriod": "annual",
+        "currency": "USD",
+    }
+
+
+class GraphTests(unittest.TestCase):
+    def setUp(self):
+        self.requests = []
+        self.status = 200
+        self.http = httpx.Client(transport=httpx.MockTransport(self.respond))
+        self.addCleanup(self.http.close)
+        self.graph = build_graph(ScriptedModel(), JobsClient(self.http, "himalayas"), today=date(2026, 12, 12))
+
+    def respond(self, request):
+        self.requests.append(request.url)
+        if self.status != 200:
+            return httpx.Response(self.status, json={})
+        return httpx.Response(200, json={"jobs": [
+            example_posting("Senior Data Analyst", "analyst"),
+            example_posting("Senior Data Analyst", "analyst"),
+            example_posting("Software Engineer", "engineer"),
+        ]})
+
+    def test_clear_request_searches_without_interrupt_and_stops_after_two_retries(self):
+        result = self.graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("clear"))
+        self.assertFalse(result.get("__interrupt__"))
+        self.assertEqual(len(result["postings"]), 1)
+        self.assertEqual(result["postings"][0]["title"], "Senior Data Analyst")
+        self.assertEqual([attempt["new_postings"] for attempt in result["attempts"]], [1, 0, 0])
+        self.assertEqual([url.params["page"] for url in self.requests], ["1", "2"])
+        self.assertEqual({url.params["country"] for url in self.requests}, {"IN"})
+
+    def test_ambiguous_request_pauses_again_for_vague_answer_and_resumes_same_thread(self):
+        thread = config("ambiguous")
+        paused = self.graph.invoke({"original_request": "Engineer, Texas"}, thread)
+        self.assertTrue(paused["__interrupt__"][0].value["questions"])
+        self.assertEqual(self.graph.get_state(thread).next, ("clarify",))
+        self.assertEqual(self.requests, [])
+        paused_again = self.graph.invoke(Command(resume="Any engineer"), thread)
+        self.assertTrue(paused_again["__interrupt__"])
+        self.assertEqual(self.requests, [])
+
+        answer = "Software Engineer in Austin, Texas"
+        result = self.graph.invoke(Command(resume=answer), thread)
+        self.assertFalse(result.get("__interrupt__"))
+        self.assertEqual(self.graph.get_state(thread).next, ())
+        self.assertEqual([item["answer"] for item in result["clarifications"]], ["Any engineer", answer])
+        self.assertEqual(result["postings"][0]["title"], "Software Engineer")
+        self.assertEqual({url.params["country"] for url in self.requests}, {"US"})
+
+    def test_rate_limit_is_reported_and_search_stops(self):
+        self.status = 429
+        result = self.graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("rate-limit"))
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(result["postings"], [])
+        self.assertIn("HTTP 429", result["attempts"][0]["errors"][0])
+        self.assertEqual(result["brief"]["demand"]["posting_count"], 0)
+
+    def test_server_error_still_produces_a_brief(self):
+        self.status = 503
+        result = self.graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("server-error"))
+        self.assertEqual(len(result["attempts"]), 3)
+        self.assertTrue(all("HTTP 503" in item["errors"][0] for item in result["attempts"]))
+        self.assertIsNone(result["brief"]["compensation"]["median"])
+
+    def test_jobs_api_timeout_still_produces_a_brief(self):
+        def timeout(request):
+            raise httpx.ReadTimeout("fixture timeout", request=request)
+
+        with httpx.Client(transport=httpx.MockTransport(timeout)) as http:
+            graph = build_graph(ScriptedModel(), JobsClient(http, "himalayas"))
+            result = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("timeout"))
+        self.assertEqual(len(result["attempts"]), 3)
+        self.assertTrue(all("timed out" in item["errors"][0] for item in result["attempts"]))
+        self.assertEqual(result["brief"]["run_notes"]["postings_analyzed"], 0)
+
+    def test_firecrawl_adds_only_dated_city_matches_when_primary_results_are_old(self):
+        def respond(request):
+            if request.url.host == "mcp.youth4work.com":
+                return httpx.Response(200, json={"results": [{
+                    "id": 1, "title": "Data Analyst", "company": "Primary Employer", "city": "Bangalore",
+                    "posted": "2026-11-09", "url": "https://example.com/old",
+                }]})
+            self.assertEqual(str(request.url), "https://api.firecrawl.dev/v2/scrape")
+            self.assertEqual(request.headers["Authorization"], "Bearer fixture-key")
+            options = json.loads(request.content)["alexandria"]["options"]
+            self.assertEqual(options["geo_locations"], [{"city": "Bangalore", "country": "India"}])
+            self.assertEqual((options["date_posted_from"], options["date_posted_to"]), ("2026-12-07", "2026-12-13"))
+            row = {
+                "_id": "one", "job_title": "Data Analyst", "company_name": "Recent Employer",
+                "date_posted": "2026-12-07", "application_link": "https://example.com/recent",
+                "locations": [{"city": "Bengaluru", "country": "India"}],
+            }
+            return httpx.Response(200, json={"success": True, "data": {"alexandria": [{"data": {"jobs": [
+                row, {**row, "_id": "duplicate", "application_link": "https://example.com/recent?tracking=yes"},
+                {**row, "_id": "too-old", "date_posted": "2026-12-06"},
+                {**row, "_id": "wrong-city", "locations": [{"city": "Pune", "country": "India"}]},
+                {**row, "_id": "wrong-role", "job_title": "Senior Data Engineer"},
+                {**row, "_id": "related-role", "job_title": "Senior Analyst, EDT Data Operations",
+                 "company_name": "Different Employer", "application_link": "https://example.com/data-operations"},
+            ]}}]}})
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+            graph = build_graph(ScriptedModel(), JobsClient(http, "youth4work"), today=date(2026, 12, 13),
+                                firecrawl_key="fixture-key")
+            result = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("recent-fallback"))
+        self.assertEqual({posting["source"] for posting in result["postings"]}, {"youth4work", "firecrawl:hirebase"})
+        self.assertEqual(result["brief"]["demand"]["posted_in_last_7_days"], 1)
+        self.assertEqual(result["brief"]["demand"]["posting_count"], 2)
+
+    def test_adzuna_passes_city_and_preserves_salary_flag(self):
+        def respond(request):
+            self.assertEqual(request.url.path, "/v1/api/jobs/in/search/1")
+            self.assertEqual(request.url.params["where"], "Bangalore")
+            self.assertEqual(request.url.params["max_days_old"], "30")
+            return httpx.Response(200, json={"results": [{
+                "id": "42", "title": "Data Analyst", "redirect_url": "https://example.com/jobs/42",
+                "location": {"display_name": "Bangalore"}, "created": "2026-12-10T00:00:00Z",
+                "salary_min": 500000, "salary_max": 600000, "salary_is_predicted": 1,
+            }]})
+
+        with patch.dict(os.environ, {"ADZUNA_APP_ID": "test-id", "ADZUNA_APP_KEY": "test-key"}):
+            with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+                jobs = JobsClient(http, "adzuna")
+                result = jobs.search({
+                    "location": "Bangalore", "country_code": "IN", "titles": ["data analyst"],
+                    "start_date": "2026-11-12", "end_date": "2026-12-12", "target": 12,
+                }, "data analyst", 1)
+        self.assertEqual(result[0]["salary_currency"], "INR")
+        self.assertTrue(result[0]["salary_is_predicted"])
+
+    def test_youth4work_accepts_the_city_alias_and_excludes_other_locations(self):
+        def respond(request):
+            self.assertEqual(request.method, "POST")
+            self.assertEqual(json.loads(request.content), {"query": "data analyst", "city": "Bangalore", "page": 1})
+            sample = {"id": 42, "title": "Data Analyst", "company": "Fixture company", "city": "Bangalore",
+                      "posted": "2026-12-10", "url": "https://example.com/jobs/42", "salaryLakhsPerYear": "4.5-6"}
+            return httpx.Response(200, json={"results": [sample, {**sample, "id": 43, "city": "Pune"}]})
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+            results = JobsClient(http, "youth4work").search({
+                "location": "Bengaluru, Karnataka", "country_code": "IN", "titles": ["data analyst"],
+                "start_date": "2026-11-12", "end_date": "2026-12-12", "target": 12,
+            }, "data analyst", 1)
+        self.assertEqual([posting["location"] for posting in results], ["Bangalore"])
+        self.assertEqual((results[0]["salary_min"], results[0]["salary_max"]), (450_000, 600_000))
+
+
+@unittest.skipUnless(os.getenv("SCOUT_LIVE_JOBS_TEST") == "1", "live API is opt-in")
+class LiveJobsTests(unittest.TestCase):
+    def test_both_paths_fetch_real_postings(self):
+        requests = []
+        with httpx.Client(timeout=18, event_hooks={"response": [lambda response: requests.append(response)]}) as http:
+            graph = build_graph(ScriptedModel(), JobsClient(http, "himalayas"))
+            clear = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("live-clear"))
+            self.assertFalse(clear.get("__interrupt__"))
+            self.assertTrue(clear["postings"], clear["attempts"])
+            self.assertTrue(all(posting["source"] == "himalayas" for posting in clear["postings"]))
+
+            thread = config("live-ambiguous")
+            before_pause = len(requests)
+            paused = graph.invoke({"original_request": "Engineer, Texas"}, thread)
+            self.assertTrue(paused["__interrupt__"])
+            self.assertEqual(len(requests), before_pause)
+            resumed = graph.invoke(Command(resume="Software Engineer in Austin, Texas"), thread)
+            self.assertFalse(resumed.get("__interrupt__"))
+            self.assertTrue(resumed["postings"], resumed["attempts"])
+            self.assertEqual(resumed["request"]["location"], "Austin, Texas")
+            self.assertTrue(all(response.status_code == 200 for response in requests))
+            print(f"Live clear run: {len(clear['postings'])} unique postings.")
+            print(f"Live pause/resume run: {len(resumed['postings'])} unique postings.")
+
+
+@unittest.skipUnless(os.getenv("SCOUT_LIVE_ADZUNA_TEST") == "1", "live Adzuna API is opt-in")
+class AdzunaLiveTests(unittest.TestCase):
+    def test_bangalore_search_returns_a_city_match(self):
+        load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+        today = date.today()
+        with httpx.Client(timeout=18) as http:
+            results = JobsClient(http, "adzuna").search({
+                "titles": ["data analyst"], "location": "Bangalore", "country_code": "IN",
+                "start_date": (today - timedelta(days=30)).isoformat(), "end_date": today.isoformat(),
+                "target": 12,
+            }, "data analyst", 1)
+        matches = [posting for posting in results if (
+            re.search(r"\b(?:bangalore|bengaluru)\b", posting["location"], re.IGNORECASE)
+            and {"data", "analyst"} <= set(re.findall(r"\w+", posting["title"].casefold()))
+        )]
+        self.assertTrue(matches, f"No city-confirmed Data Analyst titles among {len(results)} postings on page one.")
+        print(f"Found {len(matches)} Data Analyst postings with a Bangalore/Bengaluru location on page one.")
+
+
+@unittest.skipUnless(os.getenv("SCOUT_LIVE_YOUTH4WORK_TEST") == "1", "live Youth4work API is opt-in")
+class Youth4workLiveTests(unittest.TestCase):
+    def test_bangalore_clear_and_clarified_requests(self):
+        with httpx.Client(timeout=18) as http:
+            graph = build_graph(ScriptedModel(), JobsClient(http, "youth4work"))
+            clear = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("india-clear"))
+            self.assertFalse(clear.get("__interrupt__"))
+            self.assertTrue(clear["postings"], clear["attempts"])
+
+            thread = config("india-ambiguous")
+            paused = graph.invoke({"original_request": "Engineer, Karnataka"}, thread)
+            self.assertTrue(paused["__interrupt__"])
+            resumed = graph.invoke(Command(resume="Software Engineer in Bangalore"), thread)
+            self.assertFalse(resumed.get("__interrupt__"))
+            self.assertTrue(resumed["postings"], resumed["attempts"])
+            for label, result in [("Clear run", clear), ("Pause/resume run", resumed)]:
+                self.assertEqual({posting["location"].casefold() for posting in result["postings"]}, {"bangalore"})
+                print(f"{label}: {len(result['postings'])} unique Bangalore postings.")

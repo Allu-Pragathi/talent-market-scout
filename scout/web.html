@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talent Market Scout</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#f3f1e8;color:#202b26;line-height:1.55}
+*{box-sizing:border-box}body{margin:0}main{max-width:940px;margin:auto;padding:36px 24px 64px}
+header{border-bottom:1px solid #c7cbbf;padding:16px 0 30px;margin-bottom:26px}
+h1,h2,h3,p{margin-top:0}h1{font-family:Georgia,serif;font-weight:500;font-size:clamp(2.4rem,7vw,4.5rem);line-height:1.02;letter-spacing:-.055em;margin-bottom:10px}
+header p,.muted{color:#45564d}header p{margin-bottom:0}
+.panel{background:#fffef8;border:1px solid #cad1c6;border-radius:14px;padding:22px;margin-bottom:18px}
+label{display:block;font-weight:650;margin-bottom:5px}input,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid #7b8d80;border-radius:7px;background:#fff;color:#17251c}
+textarea{resize:vertical;min-height:92px}button{font:inherit;font-weight:650;cursor:pointer;border:0;border-radius:7px;padding:9px 14px;background:#194933;color:white}
+button:disabled{opacity:.55;cursor:wait}.secondary{background:#e6ebe0;color:#20362a}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:13px;margin:10px 0 16px}
+#notice{margin:8px 0;color:#663827}#notice:empty{display:none}[hidden]{display:none!important}
+h2{font-size:1.4rem}h3{font-size:1.04rem;margin-bottom:6px}a{color:#145034;overflow-wrap:anywhere}ul{margin-top:6px;padding-left:22px}
+.metric{padding:12px;border-radius:8px;background:#eaf0e4}.metric span{display:block;font-size:1.65rem;color:#103f2a;font-weight:650}
+.evidence{margin-bottom:16px}.readout{color:#45564d;font-size:.94rem}.group{margin-top:19px}
+summary{cursor:pointer;font-weight:650}details{margin-top:14px}textarea:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #387c55;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Talent Market Scout</h1><p>Turn a role and location into a hiring brief backed by job postings.</p></header>
+<section class="panel" aria-labelledby="search-heading">
+<h2 id="search-heading">Search the hiring market</h2>
+<form id="run">
+  <div id="credentials" class="grid" hidden>
+    <div id="gemini-field"><label for="gemini">Gemini API key</label><input id="gemini" type="password" autocomplete="off"></div>
+    <div id="firecrawl-field"><label for="firecrawl">Firecrawl API key <span class="muted">(optional)</span></label><input id="firecrawl" type="password" autocomplete="off"></div>
+    <div id="access-field" hidden><label for="access">Demo access code</label><input id="access" type="password" autocomplete="off"></div>
+  </div>
+  <label for="request">Hiring request</label>
+  <textarea id="request" maxlength="1000" placeholder="Data Analyst in Bangalore"></textarea>
+  <div id="clarification" hidden><h3>Clarify the request</h3><ul id="questions"></ul><label for="answer">Your answer</label><textarea id="answer" maxlength="1000"></textarea></div>
+  <div class="toolbar">
+    <button id="submit" type="submit">Build brief</button>
+    <button id="example" class="secondary" type="button">Try Data Analyst, Bangalore</button>
+    <button id="ambiguous" class="secondary" type="button">Try Engineer, Karnataka</button>
+    <button id="reset" class="secondary" type="button" hidden>Start over</button>
+  </div>
+</form>
+<p id="status" role="status"></p><p id="notice" role="alert"></p>
+</section>
+<section id="result" class="panel" aria-labelledby="result-heading" hidden></section>
+</main>
+<script>
+const get = id => document.getElementById(id);
+let token = null;
+function node(tag, value, css) {
+  const item = document.createElement(tag);
+  if (value !== undefined) item.textContent = value;
+  if (css) item.className = css;
+  return item;
+}
+function group(parent, title, lines) {
+  const section = node('div', undefined, 'group');
+  section.append(node('h3', title));
+  const list = node('ul');
+  for (const line of lines) list.append(node('li', line));
+  section.append(list); parent.append(section);
+}
+function download(content, filename, type) {
+  const url = URL.createObjectURL(new Blob([content], {type}));
+  const link = node('a'); link.href = url; link.download = filename; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function display(data) {
+  const b = data.brief, panel = get('result');
+  panel.replaceChildren();
+  const heading = node('h2', b.role + ' in ' + b.location);
+  heading.id = 'result-heading'; heading.tabIndex = -1;
+  panel.append(heading, node('p', b.summary.join(' ')));
+  const metrics = node('div', undefined, 'grid');
+  for (const [label, value] of [['Postings analyzed', b.demand.posting_count], ['Posted in last 7 days', b.demand.posted_in_last_7_days], ['Disclosed pay', b.compensation.disclosed_count]]) {
+    const card = node('div', label, 'metric'); card.append(node('span', value)); metrics.append(card);
+  }
+  panel.append(metrics, node('p', b.run_notes.provider_scope, 'readout'));
+  group(panel, 'Findings', b.insights.map(i => i.statement + ' [' + i.confidence + ' confidence, ' + i.posting_count + ' postings]'));
+  const r = b.recommendations, c = b.compensation;
+  group(panel, 'Recommendations', [
+    'Suggested job title: ' + r.job_title,
+    'Salary band: ' + (r.salary_band ? r.salary_band.currency + ' ' + r.salary_band.minimum.toLocaleString() + '–' + r.salary_band.maximum.toLocaleString() + ' annually' : r.salary_rationale),
+    'Comparable pay: ' + (c.median === null ? 'unavailable' : c.currency + ' ' + c.median.toLocaleString() + ' median annually'),
+    'Skills to feature: ' + (r.skills.join(', ') || 'No skills appeared in multiple postings.')
+  ]);
+  panel.append(node('h3', 'Hiring outlook'), node('p', b.hiring_outlook.rating + '. ' + b.hiring_outlook.reason));
+  const details = node('details'), list = node('ul');
+  details.append(node('summary', 'Source postings (' + b.sources.length + ')'));
+  for (const source of b.sources) {
+    const li = node('li'), link = node('a', source.title + ' · ' + source.employer);
+    try { const url = new URL(source.url); if (['http:', 'https:'].includes(url.protocol)) link.href = url.href; } catch {}
+    link.target = '_blank'; link.rel = 'noopener noreferrer';
+    li.append(link, document.createTextNode(' · ' + (source.posted_date || 'Date unavailable') + ' · ' + (source.source || 'Source unavailable')));
+    list.append(li);
+  }
+  details.append(list); panel.append(details);
+  group(panel, 'Run notes', [...b.run_notes.clarification.map(q => q.questions.join(' ') + ' ' + q.answer), ...b.run_notes.assumptions]);
+  const downloads = node('div', undefined, 'toolbar');
+  for (const [label, file, value, type] of [['Download Markdown', 'brief.md', data.markdown, 'text/markdown'], ['Download JSON', 'brief.json', JSON.stringify(b, null, 2), 'application/json']]) {
+    const button = node('button', label, 'secondary'); button.onclick = () => download(value, file, type); downloads.append(button);
+  }
+  panel.append(downloads); panel.hidden = false; heading.focus();
+}
+function reset() {
+  token = null; get('request').disabled = false;
+  get('clarification').hidden = true; get('reset').hidden = true;
+  get('answer').value = ''; get('submit').textContent = 'Build brief';
+  get('status').textContent = ''; get('notice').textContent = ''; get('result').hidden = true;
+}
+get('reset').onclick = reset;
+for (const [id, value] of [['example', 'Data Analyst, Bangalore'], ['ambiguous', 'Engineer, Karnataka']]) {
+  get(id).onclick = () => { reset(); get('request').value = value; get('request').focus(); };
+}
+fetch('/api/settings').then(r => r.json()).then(data => {
+  get('credentials').hidden = data.managed && !data.access_code_required;
+  get('gemini-field').hidden = data.managed;
+  get('firecrawl-field').hidden = data.managed;
+  get('access-field').hidden = !data.access_code_required;
+}).catch(() => { get('credentials').hidden = false; });
+get('run').addEventListener('submit', async event => {
+  event.preventDefault();
+  const text = get(token ? 'answer' : 'request').value.trim();
+  if (!text) { get('notice').textContent = 'Enter a hiring request or an answer.'; return; }
+  for (const id of ['submit', 'example', 'ambiguous', 'reset']) get(id).disabled = true;
+  get('notice').textContent = ''; get('status').textContent = 'Running the agent…';
+  try {
+    const response = await fetch('/api/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+      text, resume_token:token, gemini_key:get('gemini').value || null,
+      firecrawl_key:get('firecrawl').value || null, access_code:get('access').value || null
+    })});
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'The run failed. Try again.');
+    if (data.status === 'clarification') {
+      token = data.resume_token; get('request').disabled = true; get('clarification').hidden = false; get('reset').hidden = false;
+      get('questions').replaceChildren(...data.questions.map(question => node('li', question)));
+      get('answer').value = ''; get('submit').textContent = 'Resume search'; get('answer').focus();
+    } else {
+      reset(); display(data);
+    }
+  } catch (error) { get('notice').textContent = error.message; }
+  finally {
+    for (const id of ['submit', 'example', 'ambiguous', 'reset']) get(id).disabled = false;
+    get('status').textContent = '';
+  }
+});
+</script>
+</body>
+</html>
