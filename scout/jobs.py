@@ -57,7 +57,7 @@ def _remote_location_eligible(location: str, country: str) -> bool:
 
 class JobsClient:
     def __init__(self, client: httpx.Client, provider: str):
-        if provider not in {"youth4work", "himalayas", "adzuna", "multi", "jobsforceindia", "jobicy", "remoteok"}:
+        if provider not in {"youth4work", "himalayas", "adzuna", "multi", "jobsforceindia", "jobicy", "remoteok", "jobvetta"}:
             raise ValueError("Unknown jobs provider.")
         self.client = client
         self.provider = provider
@@ -65,22 +65,26 @@ class JobsClient:
         self.remote_pages: dict[tuple[str, str, int], dict] = {}
         self.adzuna_id = getenv("ADZUNA_APP_ID")
         self.adzuna_key = getenv("ADZUNA_APP_KEY")
+        self.jobvetta_key = getenv("JOBVETTA_API_KEY", "").strip()
         self.children = {}
         self.last_errors: list[str] = []
+        self.last_source_counts: dict[str, int] = {}
         if provider == "multi":
             self.children = {name: JobsClient(client, name) for name in
-                             ("youth4work", "jobsforceindia", "himalayas", "jobicy", "remoteok")}
+                             ("youth4work", "jobsforceindia", "himalayas", "jobicy", "remoteok", "jobvetta")}
         if provider == "adzuna" and not (self.adzuna_id and self.adzuna_key):
             raise ValueError("Set ADZUNA_APP_ID and ADZUNA_APP_KEY in .env.")
 
     def scope(self, plan: SearchPlan) -> str:
         if self.provider == "multi":
             if plan["country_code"] == "IN" and plan.get("work_mode") != "remote":
-                return ("India city sample from Youth4work and JobsForce India. JobsForce India supports city and work-mode filters. "
+                providers = "Youth4work and JobsForce India" + (", plus Jobvetta" if self.children["jobvetta"].jobvetta_key else "")
+                return (f"India city sample from {providers}. JobsForce India supports city and work-mode filters. "
                         "Remote-only sources are added only for remote requests; Firecrawl/Hirebase remains the seven-day fallback.")
             if plan.get("work_mode") != "remote":
                 return "No configured public source provides reliable local postings for this country and work mode. Specify a remote role or an India city search."
-            return ("Remote sample from JobsForce India, Himalayas, Jobicy, and Remote OK where eligible for the requested country. "
+            providers = "JobsForce India, Himalayas, Jobicy, and Remote OK" + (", plus Jobvetta" if self.children["jobvetta"].jobvetta_key else "")
+            return (f"Remote sample from {providers} where eligible for the requested country. "
                     "These are remote feeds and do not represent local on-site vacancies; Firecrawl/Hirebase remains the seven-day fallback.")
         if self.provider == "himalayas":
             return (
@@ -96,9 +100,17 @@ class JobsClient:
             return [self]
         mode, country = plan.get("work_mode"), plan["country_code"]
         if country == "IN" and mode != "remote":
-            return [self.children["jobsforceindia"], self.children["youth4work"]] if mode is None else [self.children["jobsforceindia"]]
+            sources = [self.children["jobsforceindia"], self.children["youth4work"]] if mode is None else [self.children["jobsforceindia"]]
+            if self.children["jobvetta"].jobvetta_key:
+                sources.append(self.children["jobvetta"])
+            return sources
         if mode == "remote":
-            return [self.children[n] for n in ("jobsforceindia", "himalayas", "jobicy", "remoteok")]
+            sources = [self.children[n] for n in ("jobsforceindia", "himalayas", "jobicy", "remoteok")]
+            if self.children["jobvetta"].jobvetta_key:
+                sources.append(self.children["jobvetta"])
+            return sources
+        if self.children["jobvetta"].jobvetta_key:
+            return [self.children["jobvetta"]]
         return []
 
     def _request(
@@ -128,6 +140,7 @@ class JobsClient:
     def search(self, plan: SearchPlan, title: str, page: int) -> list[Posting]:
         if self.provider == "multi":
             self.last_errors = []
+            self.last_source_counts = {}
             merged: list[Posting] = []
             seen: set[str] = set()
             sources = self._sources(plan)
@@ -135,11 +148,14 @@ class JobsClient:
                 self.last_errors.append("No configured source covers this location and work mode.")
             for source in sources:
                 try:
-                    for posting in source.search(plan, title, page):
+                    source_postings = source.search(plan, title, page)
+                    self.last_source_counts[source.provider] = len(source_postings)
+                    for posting in source_postings:
                         if posting["url"] not in seen:
                             seen.add(posting["url"])
                             merged.append(posting)
                 except JobsError as error:
+                    self.last_source_counts[source.provider] = 0
                     self.last_errors.append(str(error))
             if not merged and self.last_errors:
                 raise JobsError("; ".join(self.last_errors))
@@ -155,6 +171,17 @@ class JobsClient:
             params["posted_within_days"] = min(30, max(1, age))
             payload = self._request("https://jobsforceindia.com/api/public/v1/jobs", params=params)
             rows = payload.get("results") if isinstance(payload, dict) else None
+        elif self.provider == "jobvetta":
+            if not self.jobvetta_key:
+                raise JobsError("jobvetta: set JOBVETTA_API_KEY to enable this source.")
+            max_age = (date.fromisoformat(plan["end_date"]) - date.fromisoformat(plan["start_date"])).days
+            endpoint = "/jobs/remote" if plan.get("work_mode") == "remote" else "/jobs"
+            headers = {"Authorization": f"Bearer {self.jobvetta_key}"}
+            payload = self._request("https://api.jobvetta.com/v1" + endpoint, headers=headers, params={
+                "q": title, "location": plan["location"], "days": max_age,
+                "limit": 25, "offset": (page - 1) * 25,
+            })
+            rows = payload.get("jobs") if isinstance(payload, dict) else None
         elif self.provider == "jobicy":
             if plan["country_code"] == "IN":
                 geo = "apac"
@@ -245,6 +272,17 @@ class JobsClient:
             currency = _text(row.get("currency")).upper()
             period = _text(row.get("salaryPeriod"))
             predicted = None
+        elif self.provider == "jobvetta":
+            title = _text(row.get("title"))
+            url = _text(row.get("url"))
+            identifier = _text(row.get("job_id")) or url
+            employer = _text(row.get("company"))
+            location = _text(row.get("location"))
+            description = _text(row.get("description"))
+            posted = _date(row.get("created_at"))
+            low, high = _salary(row.get("salary_min")), _salary(row.get("salary_max"))
+            currency, period = _text(row.get("salary_currency")).upper(), _text(row.get("salary_period"))
+            predicted = False if low else None
         elif self.provider == "jobsforceindia":
             title = _text(row.get("title"))
             hiring = row.get("hiring") if isinstance(row.get("hiring"), dict) else {}

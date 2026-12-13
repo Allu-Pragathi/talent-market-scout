@@ -59,6 +59,7 @@ class SearchAttempt(TypedDict):
     queries: list[dict[str, str | int]]
     new_postings: int
     errors: list[str]
+    source_results: NotRequired[list[dict[str, str | int]]]
 
 
 class ResolvedRequest(TypedDict):

@@ -59,6 +59,17 @@ function group(parent, title, lines) {
   for (const line of lines) list.append(node('li', line));
   section.append(list); parent.append(section);
 }
+const providerName = name => ({jobsforceindia:'JobsForce India',youth4work:'Youth4work',himalayas:'Himalayas',jobicy:'Jobicy',remoteok:'Remote OK',jobvetta:'Jobvetta','firecrawl:hirebase':'Firecrawl / Hirebase'}[name] || name);
+function providerChecks(b) {
+  const attempts=b.run_notes.search_attempts||[];
+  const checks=[];
+  attempts.forEach((attempt,index)=>{
+    const sources=attempt.source_results||[];
+    if(sources.length)checks.push('Attempt '+(index+1)+' · provider candidates: '+sources.map(item=>providerName(item.source)+' '+item.candidates).join(', '));
+    for(const error of attempt.errors||[])checks.push('Attempt '+(index+1)+' · '+error);
+  });
+  return checks;
+}
 function download(content, filename, type) {
   const url = URL.createObjectURL(new Blob([content], {type}));
   const link = node('a'); link.href = url; link.download = filename; link.click();
@@ -71,7 +82,7 @@ function display(data) {
   const signal=node('div',undefined,'signal');signal.append(node('strong',b.hiring_outlook.rating+' hiring outlook'),node('span',b.summary.join(' ')));panel.append(signal);
   const metrics=node('div',undefined,'grid');for(const [label,value] of [['Postings analyzed',b.demand.posting_count],['Fresh · last 7 days',b.demand.posted_in_last_7_days],['Pay disclosed',b.compensation.disclosed_count]]){const card=node('div',label,'metric');card.append(node('span',value));metrics.append(card)}panel.append(metrics,node('p',b.run_notes.provider_scope,'readout'));
   if(b.demand.posting_count===0){
-    const notes=[...b.run_notes.clarification.map(q=>q.questions.join(' ')+' '+q.answer),...b.run_notes.assumptions];
+    const notes=[...b.run_notes.clarification.map(q=>q.questions.join(' ')+' '+q.answer),...b.run_notes.assumptions,...providerChecks(b)];
     const zero=node('div',undefined,'zero-state');zero.append(node('h3','No verified postings found'),node('p','The search returned no postings that matched this role and location closely enough to include. That is a gap in the available search results, not proof that the role is unavailable.'));
     const issue=notes.find(n=>/HTTP 402/i.test(n));
     if(issue){zero.append(node('p','The recent-posting fallback was blocked by Firecrawl with HTTP 402 (Payment Required), so it could not check its job source. This commonly means the account has no credits available or has reached its spending limit. Check the Firecrawl account usage and billing before retrying.'));const link=node('a','Open Firecrawl dashboard');link.href='https://www.firecrawl.dev/app';link.target='_blank';link.rel='noopener noreferrer';zero.append(link)}
@@ -91,8 +102,8 @@ function display(data) {
   group(panel,'Recommendations',['Suggested job title: '+r.job_title,'Salary band: '+(r.salary_band?r.salary_band.currency+' '+r.salary_band.minimum.toLocaleString()+'–'+r.salary_band.maximum.toLocaleString()+' annually':r.salary_rationale),'Comparable pay: '+(c.median===null?'unavailable':c.currency+' '+c.median.toLocaleString()+' median annually'),'Skills to feature: '+(r.skills.join(', ')||'No skills appeared in multiple postings.')]);
   const outlook=node('div',undefined,'outlook');outlook.append(node('span',b.hiring_outlook.rating,'pill'),node('span',b.hiring_outlook.reason));panel.append(node('h3','Hiring outlook'),outlook);
   const details=node('details'),list=node('div',undefined,'source-grid');details.append(node('summary','Source postings ('+b.sources.length+')'));
-  const sourceNames={jobsforceindia:'JobsForce India',youth4work:'Youth4work',himalayas:'Himalayas',jobicy:'Jobicy',remoteok:'Remote OK', 'firecrawl:hirebase':'Firecrawl / Hirebase'};
-  for(const source of b.sources){const li=node('div',undefined,'source-card'),link=node('a',source.title+' · '+source.employer);try{const url=new URL(source.url);if(['http:','https:'].includes(url.protocol))link.href=url.href}catch{}link.target='_blank';link.rel='noopener noreferrer';li.append(link,node('small',(source.location||'Location unavailable')+' · '+(source.posted_date||'Date unavailable')+' · '+(sourceNames[source.source]||source.source||'Source unavailable')));list.append(li)}details.append(list);panel.append(details);
+  for(const source of b.sources){const li=node('div',undefined,'source-card'),link=node('a',source.title+' · '+source.employer);try{const url=new URL(source.url);if(['http:','https:'].includes(url.protocol))link.href=url.href}catch{}link.target='_blank';link.rel='noopener noreferrer';li.append(link,node('small',(source.location||'Location unavailable')+' · '+(source.posted_date||'Date unavailable')+' · '+providerName(source.source||'Source unavailable')));list.append(li)}details.append(list);panel.append(details);
+  group(panel,'Provider checks',[...providerChecks(b),'The candidate count is what each API returned before role matching; source postings below are the unique ads retained in the brief.']);
   group(panel,'Run notes',[...b.run_notes.clarification.map(q=>q.questions.join(' ')+' '+q.answer),...b.run_notes.assumptions]);
   const downloads=node('div',undefined,'toolbar');for(const [label,file,value,type] of [['Download Markdown','brief.md',data.markdown,'text/markdown'],['Download JSON','brief.json',JSON.stringify(b,null,2),'application/json']]){const button=node('button',label,'secondary');button.onclick=()=>download(value,file,type);downloads.append(button)}panel.append(downloads);panel.hidden=false;heading.focus();
 }

@@ -103,6 +103,7 @@ is already included. Return an empty list if unsure."""),
         existing = list(state.get("postings", []))
         query_log: list[dict[str, str | int]] = []
         errors: list[str] = []
+        source_results: list[dict[str, str | int]] = []
         original_count = len(existing)
         used_ids = {posting["id"] for posting in existing}
         used_urls = {posting["url"] for posting in existing}
@@ -139,7 +140,7 @@ is already included. Return an empty list if unsure."""),
             if jobs.provider == "multi" and not jobs._sources(plan):
                 errors.append("No configured public source covers this country and work mode; no postings were searched.")
                 return {"postings": existing, "notes": notes, "attempts": [*state.get("attempts", []), {
-                    "plan": plan, "queries": query_log, "new_postings": 0, "errors": errors,
+                    "plan": plan, "queries": query_log, "new_postings": 0, "errors": errors, "source_results": source_results,
                 }]}
 
         decision = model.bind_tools([search_jobs]).invoke([
@@ -182,10 +183,14 @@ target, request enough distinct pages to approach it within max_calls."""),
                 postings = search_jobs.invoke({"title": title, "page": page})
                 errors.extend(jobs.last_errors)
             except (JobsError, ValidationError) as error:
+                if jobs.provider == "multi":
+                    source_results.extend({"source": name, "candidates": count} for name, count in jobs.last_source_counts.items())
                 errors.append(str(error) if isinstance(error, JobsError) else "Invalid search arguments.")
                 if isinstance(error, JobsError) and "HTTP 429" in str(error):
                     break
                 continue
+            if jobs.provider == "multi":
+                source_results.extend({"source": name, "candidates": count} for name, count in jobs.last_source_counts.items())
             for posting in postings:
                 words = _words(posting["title"])
                 if posting["id"] in used_ids or posting["url"] in used_urls:
@@ -206,6 +211,7 @@ target, request enough distinct pages to approach it within max_calls."""),
                 "queries": query_log,
                 "new_postings": len(existing) - original_count,
                 "errors": errors,
+                "source_results": source_results,
             }],
         }
 
