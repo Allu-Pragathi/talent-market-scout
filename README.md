@@ -71,9 +71,36 @@ python -m unittest discover -s tests -k AdzunaLiveTests -v
 
 ## Live validation
 
-### Production check (Vercel)
+### Batch 1 — India production searches (Vercel)
 
-One live production search was run on 2026-12-14 through `https://talent-market-scout-nine.vercel.app`. The `Data Analyst in Bangalore` run paused for search-plan approval and completed after resuming. It returned 48 postings, with pay disclosed in 4 (4/48), in 15.57 seconds. The brief reported a provider scope including Youth4work, JobsForce India, and Adzuna; this is the reported scope, not a per-provider posting count. This is one live check, not the ten-pair batch below or an estimate of total market supply.
+Three India role/location searches were completed on 2026-12-14 through `https://talent-market-scout-nine.vercel.app`. All three completed without a Gemini 429. Times include approval/clarification resumes.
+
+| Request | Result | Pay disclosed | Elapsed | Notes |
+|---|---:|---:|---:|---|
+| Data Analyst, Bangalore | 48 postings | 4 / 48 | 15.57 s | Search-plan approval resumed |
+| Engineer, Karnataka → Software Engineer, Bangalore | 50 postings | 7 / 50 | 24.20 s | Clarification and plan approval resumed; sources: 47 Adzuna, 3 Youth4work |
+| Python Developer, Bangalore | 42 postings | 22 / 42 | 15.02 s | 6 posted in last 7 days; all 42 returned postings were Adzuna |
+
+This is one spaced batch of three production searches, not evidence that the API permits exactly three searches per minute. A full search can make multiple model and provider requests.
+
+### Batch 2 — International Adzuna checks (three one-page requests)
+
+These were direct Adzuna API checks using the local `.env` credentials, one page-one request per country with up to 20 listings and a 30-day date filter. They were provider checks, not full Vercel agent runs, and did not call Gemini.
+
+| Request | Country | Listings returned | Explicit pay fields | Adzuna requests |
+|---|---|---:|---:|---:|
+| Data Analyst, New York | US | 20 | 0 / 20 | 1 |
+| Python Developer, London | UK | 20 | 13 / 20 | 1 |
+| Software Engineer, Toronto | Canada | 20 | 10 / 20 | 1 |
+
+### Batch 3 — International Adzuna checks (two one-page requests)
+
+| Request | Country | Listings returned | Explicit pay fields | Adzuna requests |
+|---|---|---:|---:|---:|
+| Data Engineer, Sydney | Australia | 20 | 7 / 20 | 1 |
+| Business Analyst, Berlin | Germany | 20 | 4 / 20 | 1 |
+
+The international checks used exactly five Adzuna requests total. They are first-page samples, not estimates of total country or city market supply. No further Adzuna requests were made after this five-call cap.
 
 ### Local 10-pair batch
 
