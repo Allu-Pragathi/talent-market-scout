@@ -113,4 +113,4 @@ These are full agent runs with real Adzuna postings, not estimates of market sup
 
 ## Test results
 
-`.\.venv\Scripts\python.exe -m unittest discover -s tests -v` completed with 41 tests: 38 passed and 3 opt-in live API tests skipped.
+On 2026-12-14, all 41 test cases were exercised across a full-suite run and a network-enabled rerun of `test_graph.py`. In the network-enabled graph run, 19 of 20 tests passed. The Adzuna live check passed and found 20 Bangalore/Bengaluru Data Analyst matches on page one. Both Himalayas graph paths passed: the clear search returned 4 postings and pause/resume returned 17. The Youth4work live check failed because its clear search returned zero postings with no provider error; its pause/resume path was therefore not reached. The live checks use a scripted model and did not call Gemini. The full-suite run in the restricted network environment could not reach the providers, so its live checks failed there; they were not skipped in these runs.
