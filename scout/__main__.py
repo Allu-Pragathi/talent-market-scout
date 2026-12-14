@@ -20,6 +20,8 @@ from pydantic import ValidationError
 from scout.brief import MarketBrief, render_markdown
 from scout.graph import TARGET_POSTINGS, build_graph
 from scout.jobs import JobsClient
+from scout.preferences import create_preference_store
+from scout.structured import MalformedStructuredOutputError
 
 
 def create_chat_model(provider: str) -> BaseChatModel:
@@ -63,7 +65,8 @@ def main() -> int:
     parser.add_argument("--json", action="store_true", help="Print the final graph state as JSON.")
     parser.add_argument("--brief-json", action="store_true", help="Print just the structured brief.")
     parser.add_argument("--output-dir", type=Path, help="Save brief.json and brief.md in this directory.")
-    parser.add_argument("--target", type=int, default=TARGET_POSTINGS, help="Target number of postings, from 1 to 300.")
+    parser.add_argument("--target", type=int, choices=range(1, 61), default=TARGET_POSTINGS,
+                        help="Target number of postings, from 1 to 60 (default: 50).")
     args = parser.parse_args()
 
     if not args.request.strip():
@@ -71,17 +74,26 @@ def main() -> int:
     if args.ai_provider == "openai" and not getenv("OPENAI_API_KEY"):
         parser.error("Set OPENAI_API_KEY in the project .env file before running the agent.")
 
-    config = {"configurable": {"thread_id": uuid4().hex}, "recursion_limit": 40}
+    config = {"configurable": {"thread_id": uuid4().hex, "user_id": "local-cli"}, "recursion_limit": 40}
+    store = None
     try:
         with httpx.Client(timeout=15.0, follow_redirects=True) as http:
             jobs = JobsClient(http, args.provider)
             model = create_chat_model(args.ai_provider)
-            graph = build_graph(model, jobs, target=args.target, firecrawl_key=getenv("FIRECRAWL_API_KEY"))
+            store = create_preference_store(Path(__file__).resolve().parent.parent / "runs" / "preferences.sqlite3")
+            graph = build_graph(model, jobs, target=args.target, firecrawl_key=getenv("FIRECRAWL_API_KEY"), store=store)
             result = graph.invoke({"original_request": args.request.strip()}, config)
             while result.get("__interrupt__"):
-                for question in result["__interrupt__"][0].value["questions"]:
-                    print(question, file=sys.stderr)
-                print("Answer: ", file=sys.stderr, end="", flush=True)
+                paused = result["__interrupt__"][0].value
+                if paused.get("kind") == "plan_approval":
+                    print("Proposed search plan:", file=sys.stderr)
+                    print(json.dumps(paused["plan"], ensure_ascii=False, indent=2), file=sys.stderr)
+                    print("Type 'approve' to continue, or JSON such as {\"action\":\"edit\",\"target\":40}.", file=sys.stderr)
+                    print("Plan decision: ", file=sys.stderr, end="", flush=True)
+                else:
+                    for question in paused["questions"]:
+                        print(question, file=sys.stderr)
+                    print("Answer: ", file=sys.stderr, end="", flush=True)
                 result = graph.invoke(Command(resume=input()), config)
     except (KeyboardInterrupt, EOFError):
         print("\nRun cancelled.", file=sys.stderr)
@@ -104,6 +116,9 @@ def main() -> int:
         else:
             print(f"Model request failed ({type(error).__name__}). Check the model and connection.", file=sys.stderr)
         return 1
+    except MalformedStructuredOutputError as error:
+        print(str(error), file=sys.stderr)
+        return 1
     except (ValidationError, OutputParserException):
         print("The model returned an invalid response. Try the run again.", file=sys.stderr)
         return 1
@@ -113,6 +128,9 @@ def main() -> int:
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 1
+    finally:
+        if store is not None:
+            store.conn.close()
 
     brief = MarketBrief.model_validate(result["brief"])
     markdown = render_markdown(brief)

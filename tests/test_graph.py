@@ -2,6 +2,8 @@ import json
 import os
 import re
 import unittest
+import threading
+import time
 from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -10,10 +12,11 @@ import httpx
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
+from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
 
-from scout.brief import SkillBatch
-from scout.graph import build_graph
+from scout.brief import BriefNarrative, ExtractedSkills, NarrativeInsight, SkillBatch
+from scout.graph import MAX_SEARCH_CALLS, MAX_TARGET_POSTINGS, TARGET_POSTINGS, build_graph
 from scout.jobs import JobsClient
 from scout.state import HiringRequest, IntakeAssessment, TitleVariants
 
@@ -24,6 +27,16 @@ class ScriptedModel:
     def with_structured_output(self, schema):
         if schema is SkillBatch:
             return RunnableLambda(lambda _: SkillBatch(postings=[]))
+        if schema is BriefNarrative:
+            def write_narrative(messages):
+                payload = json.loads(messages[-1][1])
+                facts = payload["facts"]
+                return BriefNarrative(
+                    summary=[fact["statement"] for fact in facts[:2]],
+                    insights=[NarrativeInsight(fact_id=fact["id"], statement=fact["statement"]) for fact in facts],
+                    suggested_title=payload["title_candidates"][0],
+                )
+            return RunnableLambda(write_narrative)
         if schema is IntakeAssessment:
             return RunnableLambda(self.assess)
         if schema is TitleVariants:
@@ -32,8 +45,11 @@ class ScriptedModel:
 
     def assess(self, messages):
         payload = json.loads(messages[-1][1])
-        if payload["request"] == "Data Analyst, Bangalore":
-            return IntakeAssessment(request=HiringRequest(role="Data Analyst", location="Bangalore", country_code="IN"))
+        if payload["request"].startswith("Data Analyst, Bangalore"):
+            return IntakeAssessment(request=HiringRequest(
+                role="Data Analyst", location="Bangalore", country_code="IN",
+                currency="USD" if "USD" in payload["request"] else None,
+            ))
         if payload["request"] == "Engineer, Karnataka":
             if payload["clarifications"] and "Software Engineer" in payload["clarifications"][-1]["answer"]:
                 return IntakeAssessment(request=HiringRequest(
@@ -65,8 +81,8 @@ class ScriptedModel:
         return RunnableLambda(pick_search)
 
 
-def config(thread_id):
-    return {"configurable": {"thread_id": thread_id}}
+def config(thread_id, user_id="local-test-user"):
+    return {"configurable": {"thread_id": thread_id, "user_id": user_id}}
 
 
 def example_posting(title, slug):
@@ -88,7 +104,124 @@ class GraphTests(unittest.TestCase):
         self.status = 200
         self.http = httpx.Client(transport=httpx.MockTransport(self.respond))
         self.addCleanup(self.http.close)
-        self.graph = build_graph(ScriptedModel(), JobsClient(self.http, "himalayas"), today=date(2026, 12, 12))
+        self.graph = build_graph(ScriptedModel(), JobsClient(self.http, "himalayas"), today=date(2026, 12, 12),
+                                 target=12, require_plan_approval=False)
+
+    def test_default_target_and_page_search_budget_are_bounded(self):
+        self.assertEqual(TARGET_POSTINGS, 50)
+        self.assertEqual(MAX_TARGET_POSTINGS, 60)
+        self.assertEqual(MAX_SEARCH_CALLS, 3)
+        with self.assertRaisesRegex(ValueError, "between 1 and 60"):
+            build_graph(ScriptedModel(), JobsClient(self.http, "himalayas"), target=61)
+
+    def test_search_plan_interrupt_can_be_edited_before_any_fetch(self):
+        graph = build_graph(ScriptedModel(), JobsClient(self.http, "himalayas"), today=date(2026, 12, 12), target=12)
+        thread = config("plan-edit")
+        paused = graph.invoke({"original_request": "Data Analyst, Bangalore"}, thread)
+        self.assertEqual(paused["__interrupt__"][0].value["kind"], "plan_approval")
+        self.assertEqual(self.requests, [])
+
+        result = graph.invoke(Command(resume=json.dumps({
+            "action": "edit", "location": "Austin, Texas", "country_code": "US", "target": 1,
+        })), thread)
+        self.assertFalse(result.get("__interrupt__"))
+        self.assertEqual(result["plan"]["location"], "Austin, Texas")
+        self.assertEqual(result["plan"]["target"], 1)
+        self.assertEqual(result["request"]["country_code"], "US")
+        self.assertEqual({url.params["country"] for url in self.requests}, {"US"})
+        self.assertIn("edited the search plan", " ".join(result["notes"]))
+
+    def test_langgraph_store_remembers_currency_by_user_across_threads(self):
+        store = InMemoryStore()
+        for request, thread, user, expected_source in [
+            ("Data Analyst, Bangalore USD", "currency-set", "user-1", "request"),
+            ("Data Analyst, Bangalore", "currency-remembered", "user-1", "store"),
+            ("Data Analyst, Bangalore", "currency-isolated", "user-2", None),
+        ]:
+            graph = build_graph(ScriptedModel(), JobsClient(self.http, "himalayas"), today=date(2026, 12, 12),
+                                target=12, require_plan_approval=False, store=store)
+            result = graph.invoke({"original_request": request}, config(thread, user))
+            self.assertEqual(result.get("currency_preference_source"), expected_source)
+            if thread == "currency-remembered":
+                self.assertEqual(result["brief"]["compensation"]["currency"], "USD")
+                self.assertTrue(any("filled from the user's LangGraph Store preference" in item
+                                    for item in result["brief"]["run_notes"]["assumptions"]))
+            if thread == "currency-isolated":
+                self.assertIsNone(result["brief"]["compensation"]["currency"])
+
+    def test_send_runs_skill_batches_in_parallel_and_merges_results(self):
+        class ManyJobs(JobsClient):
+            def search(self, plan, title, page):
+                return [{
+                    "id": f"many:{index}", "title": "Senior Data Analyst", "employer": f"Employer {index % 7}",
+                    "url": f"https://example.com/jobs/{index}", "location": "Bangalore",
+                    "description": "Python and SQL", "posted_date": "2026-12-10", "salary_min": None,
+                    "salary_max": None, "salary_currency": None, "salary_period": None,
+                    "salary_is_predicted": None, "source": "fixture",
+                } for index in range(27)]
+
+        class ParallelModel(ScriptedModel):
+            def __init__(self):
+                super().__init__()
+                self.lock = threading.Lock()
+                self.active = 0
+                self.max_active = 0
+
+            def with_structured_output(self, schema):
+                if schema is not SkillBatch:
+                    return super().with_structured_output(schema)
+                return RunnableLambda(self.extract_batch)
+
+            def extract_batch(self, messages):
+                payload = json.loads(messages[-1][1])
+                with self.lock:
+                    self.active += 1
+                    self.max_active = max(self.max_active, self.active)
+                time.sleep(0.08)
+                with self.lock:
+                    self.active -= 1
+                return SkillBatch(postings=[ExtractedSkills(row=item["row"], skills=["Python", "SQL"])
+                                            for item in payload])
+
+        model = ParallelModel()
+        graph = build_graph(model, ManyJobs(self.http, "himalayas"), today=date(2026, 12, 12), target=50,
+                            require_plan_approval=False)
+        result = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("send-batches"))
+        brief = result["brief"]
+        self.assertEqual(brief["run_notes"]["analysis_batches"], 2)
+        self.assertEqual(brief["run_notes"]["skill_postings_analyzed"], 27)
+        self.assertGreaterEqual(model.max_active, 2)
+        self.assertEqual({item["name"]: item["posting_count"] for item in brief["skills"]},
+                         {"Python": 27, "SQL": 27})
+
+    def test_large_provider_page_is_capped_at_requested_target(self):
+        class ManyJobs(JobsClient):
+            def search(self, plan, title, page):
+                return [{
+                    "id": f"many:{index}", "title": "Data Analyst", "employer": f"Employer {index % 7}",
+                    "url": f"https://example.com/jobs/{index}", "location": "Bangalore", "description": "",
+                    "posted_date": "2026-12-10", "salary_min": None, "salary_max": None,
+                    "salary_currency": None, "salary_period": None, "salary_is_predicted": None,
+                    "source": "fixture",
+                } for index in range(100)]
+
+        graph = build_graph(ScriptedModel(), ManyJobs(self.http, "himalayas"), today=date(2026, 12, 12), target=50,
+                            require_plan_approval=False)
+        result = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("cap-target"))
+        self.assertEqual(len(result["postings"]), 50)
+        self.assertEqual(result["plan"]["target"], 50)
+
+    def test_large_target_stops_after_three_search_calls(self):
+        class EmptyJobs(JobsClient):
+            def search(self, plan, title, page):
+                return []
+
+        graph = build_graph(ScriptedModel(), EmptyJobs(self.http, "himalayas"), today=date(2026, 12, 12), target=50,
+                            require_plan_approval=False)
+        result = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("call-budget"))
+        queries = [query for attempt in result["attempts"] for query in attempt["queries"]]
+        self.assertEqual(len(queries), MAX_SEARCH_CALLS)
+        self.assertLess(len(result["postings"]), 50)
 
     def respond(self, request):
         self.requests.append(request.url)
@@ -147,7 +280,7 @@ class GraphTests(unittest.TestCase):
             raise httpx.ReadTimeout("fixture timeout", request=request)
 
         with httpx.Client(transport=httpx.MockTransport(timeout)) as http:
-            graph = build_graph(ScriptedModel(), JobsClient(http, "himalayas"))
+            graph = build_graph(ScriptedModel(), JobsClient(http, "himalayas"), require_plan_approval=False)
             result = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("timeout"))
         self.assertEqual(len(result["attempts"]), 3)
         self.assertTrue(all("timed out" in item["errors"][0] for item in result["attempts"]))
@@ -181,7 +314,7 @@ class GraphTests(unittest.TestCase):
 
         with httpx.Client(transport=httpx.MockTransport(respond)) as http:
             graph = build_graph(ScriptedModel(), JobsClient(http, "youth4work"), today=date(2026, 12, 13),
-                                firecrawl_key="fixture-key")
+                                firecrawl_key="fixture-key", require_plan_approval=False)
             result = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("recent-fallback"))
         self.assertEqual({posting["source"] for posting in result["postings"]}, {"youth4work", "firecrawl:hirebase"})
         self.assertEqual(result["brief"]["demand"]["posted_in_last_7_days"], 1)
@@ -206,7 +339,56 @@ class GraphTests(unittest.TestCase):
                     "start_date": "2026-11-12", "end_date": "2026-12-12", "target": 12,
                 }, "data analyst", 1)
         self.assertEqual(result[0]["salary_currency"], "INR")
+        self.assertEqual(result[0]["salary_period"], "annual")
         self.assertTrue(result[0]["salary_is_predicted"])
+
+    def test_jobicy_us_remote_search_uses_the_requested_country_for_eligibility(self):
+        def respond(request):
+            self.assertEqual(request.url.params["geo"], "anywhere")
+            return httpx.Response(200, json={"jobs": [{
+                "id": 1, "jobTitle": "Remote Data Analyst", "companyName": "Example",
+                "jobGeo": "Worldwide", "url": "https://example.com/remote-analyst",
+                "pubDate": "2026-12-10",
+            }]})
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+            results = JobsClient(http, "jobicy").search({
+                "location": "United States", "country_code": "US", "work_mode": "remote",
+                "titles": ["remote data analyst"], "start_date": "2026-11-12",
+                "end_date": "2026-12-12", "target": 12,
+            }, "remote data analyst", 1)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["source"], "jobicy")
+
+    def test_multi_adzuna_covers_us_city_and_remote_searches_when_configured(self):
+        with patch.dict(os.environ, {"ADZUNA_APP_ID": "test-id", "ADZUNA_APP_KEY": "test-key"}):
+            client = JobsClient(httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"results": []}))), "multi")
+            self.addCleanup(client.client.close)
+            base = {"location": "Austin, Texas", "country_code": "US", "titles": ["analyst"],
+                    "start_date": "2026-11-12", "end_date": "2026-12-12", "target": 12}
+            city_sources = client._sources({**base, "work_mode": None})
+            remote_sources = client._sources({**base, "work_mode": "remote"})
+        self.assertIn("adzuna", {source.provider for source in city_sources})
+        self.assertIn("adzuna", {source.provider for source in remote_sources})
+
+    def test_adzuna_remote_query_uses_remote_location_and_filters_nonremote_rows(self):
+        def respond(request):
+            self.assertEqual(request.url.params["where"], "remote")
+            return httpx.Response(200, json={"results": [
+                {"id": 1, "title": "Remote Analyst", "redirect_url": "https://example.com/remote",
+                 "location": {"display_name": "Remote, US"}, "created": "2026-12-10T00:00:00Z"},
+                {"id": 2, "title": "Analyst", "redirect_url": "https://example.com/local",
+                 "location": {"display_name": "Austin, TX"}, "created": "2026-12-10T00:00:00Z"},
+            ]})
+
+        with patch.dict(os.environ, {"ADZUNA_APP_ID": "test-id", "ADZUNA_APP_KEY": "test-key"}):
+            with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+                results = JobsClient(http, "adzuna").search({
+                    "location": "United States", "country_code": "US", "work_mode": "remote",
+                    "titles": ["analyst"], "start_date": "2026-11-12", "end_date": "2026-12-12",
+                    "target": 12,
+                }, "analyst", 1)
+        self.assertEqual([posting["id"] for posting in results], ["adzuna:1"])
 
     def test_youth4work_accepts_the_city_alias_and_excludes_other_locations(self):
         def respond(request):
@@ -230,7 +412,7 @@ class LiveJobsTests(unittest.TestCase):
     def test_both_paths_fetch_real_postings(self):
         requests = []
         with httpx.Client(timeout=18, event_hooks={"response": [lambda response: requests.append(response)]}) as http:
-            graph = build_graph(ScriptedModel(), JobsClient(http, "himalayas"))
+            graph = build_graph(ScriptedModel(), JobsClient(http, "himalayas"), require_plan_approval=False)
             clear = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("live-clear"))
             self.assertFalse(clear.get("__interrupt__"))
             self.assertTrue(clear["postings"], clear["attempts"])
@@ -273,7 +455,7 @@ class AdzunaLiveTests(unittest.TestCase):
 class Youth4workLiveTests(unittest.TestCase):
     def test_bangalore_clear_and_clarified_requests(self):
         with httpx.Client(timeout=18) as http:
-            graph = build_graph(ScriptedModel(), JobsClient(http, "youth4work"))
+            graph = build_graph(ScriptedModel(), JobsClient(http, "youth4work"), require_plan_approval=False)
             clear = graph.invoke({"original_request": "Data Analyst, Bangalore"}, config("india-clear"))
             self.assertFalse(clear.get("__interrupt__"))
             self.assertTrue(clear["postings"], clear["attempts"])

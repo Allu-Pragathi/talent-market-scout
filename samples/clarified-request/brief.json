@@ -1,35 +1,56 @@
 {
   "role": "Software Engineer",
-  "location": "Bangalore, Karnataka",
+  "location": "Bangalore",
   "summary": [
-    "The search found 3 relevant postings for Software Engineer in the requested market of Bangalore, Karnataka.",
-    "Confidence in demand is low based on 3 identifiable employers and the available posting sample."
+    "A total of 12 relevant postings were identified from 6 employers.",
+    "Python is the most requested skill, appearing in 7 postings.",
+    "Numeric pay information was not disclosed in any of the 12 postings."
   ],
   "demand": {
-    "posting_count": 3,
+    "posting_count": 12,
     "posted_in_last_7_days": 0,
     "posted_in_last_30_days": 0,
     "unknown_date_count": 0,
     "top_employers": [
       {
-        "name": "Hevo Data",
-        "posting_count": 1,
+        "name": "First American India Private Limited",
+        "posting_count": 5,
         "posting_ids": [
-          "youth4work:248779"
+          "youth4work:249347",
+          "youth4work:249343",
+          "youth4work:249342",
+          "youth4work:249341",
+          "youth4work:249331"
         ]
       },
       {
-        "name": "netskope",
-        "posting_count": 1,
+        "name": "NVIDIA Graphics",
+        "posting_count": 3,
         "posting_ids": [
-          "youth4work:248398"
+          "youth4work:248552",
+          "youth4work:248543",
+          "youth4work:248519"
         ]
       },
       {
-        "name": "Quantiphi Analytics Solutions Pvt Ltd",
+        "name": "Aveva",
         "posting_count": 1,
         "posting_ids": [
-          "youth4work:249214"
+          "youth4work:248639"
+        ]
+      },
+      {
+        "name": "IT and M Pvt Ltd",
+        "posting_count": 1,
+        "posting_ids": [
+          "youth4work:249072"
+        ]
+      },
+      {
+        "name": "JLL",
+        "posting_count": 1,
+        "posting_ids": [
+          "youth4work:248983"
         ]
       }
     ]
@@ -47,97 +68,101 @@
   "skills": [
     {
       "name": "Python",
-      "posting_count": 3,
+      "posting_count": 7,
       "posting_ids": [
-        "youth4work:249214",
-        "youth4work:248779",
-        "youth4work:248398"
+        "youth4work:249343",
+        "youth4work:249342",
+        "youth4work:249331",
+        "youth4work:249277",
+        "youth4work:248983",
+        "youth4work:248543",
+        "youth4work:248519"
       ]
     },
     {
-      "name": "REST",
-      "posting_count": 2,
+      "name": "SQL Server",
+      "posting_count": 5,
       "posting_ids": [
-        "youth4work:249214",
-        "youth4work:248779"
+        "youth4work:249343",
+        "youth4work:249341",
+        "youth4work:249277",
+        "youth4work:248983",
+        "youth4work:248639"
       ]
     },
     {
       "name": "Software Development",
-      "posting_count": 2,
+      "posting_count": 4,
       "posting_ids": [
-        "youth4work:248779",
-        "youth4work:248398"
+        "youth4work:249342",
+        "youth4work:249277",
+        "youth4work:248639",
+        "youth4work:248543"
       ]
     },
     {
-      "name": "Algorithms",
-      "posting_count": 1,
+      "name": "Application Development",
+      "posting_count": 3,
       "posting_ids": [
-        "youth4work:248779"
+        "youth4work:249342",
+        "youth4work:249331",
+        "youth4work:249277"
       ]
     },
     {
-      "name": "Android",
-      "posting_count": 1,
+      "name": "ASP Dot Net",
+      "posting_count": 3,
       "posting_ids": [
-        "youth4work:248398"
+        "youth4work:249341",
+        "youth4work:249331",
+        "youth4work:248639"
       ]
     }
   ],
   "insights": [
     {
-      "statement": "The search returned 3 relevant postings from 3 identifiable employers.",
-      "confidence": "Low",
-      "posting_count": 3,
+      "statement": "The search returned 12 relevant postings from 6 identifiable employers.",
+      "confidence": "Medium",
+      "posting_count": 12,
       "posting_ids": [
-        "youth4work:249214",
-        "youth4work:248779",
-        "youth4work:248398"
+        "youth4work:249347",
+        "youth4work:249343",
+        "youth4work:249342",
+        "youth4work:249341",
+        "youth4work:249331",
+        "youth4work:249277",
+        "youth4work:249072",
+        "youth4work:248983",
+        "youth4work:248639",
+        "youth4work:248552",
+        "youth4work:248543",
+        "youth4work:248519"
       ]
     },
     {
-      "statement": "Postings dated within the last 30 days total 0, including 0 in the last 7 days.",
+      "statement": "First American India Private Limited appears in 5 postings, the largest count in the sample.",
       "confidence": "Low",
-      "posting_count": 3,
+      "posting_count": 5,
       "posting_ids": [
-        "youth4work:249214",
-        "youth4work:248779",
-        "youth4work:248398"
+        "youth4work:249347",
+        "youth4work:249343",
+        "youth4work:249342",
+        "youth4work:249341",
+        "youth4work:249331"
       ]
     },
     {
-      "statement": "Numeric pay was disclosed in 0 of 3 postings.",
+      "statement": "Python is among the most requested skills, with 7 supporting postings.",
       "confidence": "Low",
-      "posting_count": 3,
+      "posting_count": 7,
       "posting_ids": [
-        "youth4work:249214",
-        "youth4work:248779",
-        "youth4work:248398"
-      ]
-    },
-    {
-      "statement": "Hevo Data appears in 1 postings, the largest count in the sample.",
-      "confidence": "Low",
-      "posting_count": 1,
-      "posting_ids": [
-        "youth4work:248779"
-      ]
-    },
-    {
-      "statement": "Comparable annual pay could not be estimated from the retrieved postings.",
-      "confidence": "Low",
-      "posting_count": 0,
-      "posting_ids": []
-    },
-    {
-      "statement": "Python is among the most requested skills, with 3 supporting postings.",
-      "confidence": "Low",
-      "posting_count": 3,
-      "posting_ids": [
-        "youth4work:249214",
-        "youth4work:248779",
-        "youth4work:248398"
+        "youth4work:249343",
+        "youth4work:249342",
+        "youth4work:249331",
+        "youth4work:249277",
+        "youth4work:248983",
+        "youth4work:248543",
+        "youth4work:248519"
       ]
     }
   ],
@@ -147,28 +172,32 @@
     "salary_rationale": "A recommended band needs at least five comparable postings across three identifiable employers.",
     "skills": [
       "Python",
-      "REST",
-      "Software Development"
+      "SQL Server",
+      "Software Development",
+      "Application Development",
+      "ASP Dot Net"
     ]
   },
   "hiring_outlook": {
-    "rating": "Competitive",
-    "reason": "Competitive is provisional because the small posting sample cannot establish hiring difficulty or candidate supply."
+    "rating": "Favourable",
+    "reason": "Proxy signal: only 0 of 12 dated postings are from the last 30 days, suggesting lower recent hiring pressure for employers in this sample. Candidate supply is not measured.",
+    "is_proxy": true,
+    "evidence_level": "Moderate"
   },
   "run_notes": {
     "original_request": "Engineer, Karnataka",
     "clarification": [
       {
         "questions": [
-          "Could you please specify the engineering discipline (e.g., Software, Mechanical, Civil)?"
+          "Could you please specify the engineering specialty (e.g., Software, Civil, Mechanical)?"
         ],
-        "answer": "Software Engineer in Bangalore, Karnataka, India."
+        "answer": "Software Engineer in Bangalore"
       }
     ],
-    "provider_scope": "Youth4work postings for Bangalore, Karnataka. The public feed covers Indian cities.",
-    "search_window": "2026-09-13 to 2026-12-12",
-    "postings_analyzed": 3,
-    "skill_postings_analyzed": 3,
+    "provider_scope": "Youth4work postings for Bangalore. The public feed covers Indian cities.",
+    "search_window": "2026-10-15 to 2026-12-14",
+    "postings_analyzed": 12,
+    "skill_postings_analyzed": 12,
     "analysis_batches": 1,
     "search_attempts": [
       {
@@ -176,12 +205,13 @@
           "titles": [
             "software engineer",
             "software developer",
-            "software development engineer"
+            "software programmer"
           ],
-          "location": "Bangalore, Karnataka",
+          "location": "Bangalore",
           "country_code": "IN",
-          "start_date": "2026-11-12",
-          "end_date": "2026-12-12",
+          "work_mode": null,
+          "start_date": "2026-11-14",
+          "end_date": "2026-12-14",
           "target": 12
         },
         "queries": [
@@ -191,95 +221,203 @@
           }
         ],
         "new_postings": 0,
-        "errors": []
+        "errors": [],
+        "source_results": []
       },
       {
         "plan": {
           "titles": [
             "software engineer",
             "software developer",
-            "software development engineer"
+            "software programmer"
           ],
-          "location": "Bangalore, Karnataka",
+          "location": "Bangalore",
           "country_code": "IN",
-          "start_date": "2026-10-13",
-          "end_date": "2026-12-12",
+          "work_mode": null,
+          "start_date": "2026-10-15",
+          "end_date": "2026-12-14",
           "target": 12
         },
         "queries": [
           {
-            "title": "software developer",
+            "title": "software engineer",
             "page": 1
           }
         ],
-        "new_postings": 1,
-        "errors": []
-      },
-      {
-        "plan": {
-          "titles": [
-            "software engineer",
-            "software developer",
-            "software development engineer"
-          ],
-          "location": "Bangalore, Karnataka",
-          "country_code": "IN",
-          "start_date": "2026-09-13",
-          "end_date": "2026-12-12",
-          "target": 12
-        },
-        "queries": [
-          {
-            "title": "software development engineer",
-            "page": 1
-          }
-        ],
-        "new_postings": 2,
-        "errors": []
+        "new_postings": 12,
+        "errors": [],
+        "source_results": []
       }
     ],
     "assumptions": [
-      "Found 3 relevant unique postings against a target of 12.",
+      "The user approved the search plan before fetching postings.",
+      "The job feeds had no verified postings in the last seven days. Firecrawl/Hirebase fallback requires FIRECRAWL_API_KEY.",
       "Counts describe the provider sample. They do not estimate total market vacancies or candidate supply.",
       "Recent dates are provider-reported posting or update dates, measured from the search end date.",
       "Confidence is Low below 10 supporting postings or 3 identifiable employers, Medium from 10 and 3, and High from 30 and 5. These are sample-size safeguards, not statistical guarantees.",
+      "Hiring outlook is an employer-side proxy, not a measure of candidate supply: Thin evidence returns provisional Competitive; Hard to fill requires at least 30 postings, 5 employers, 15 postings dated within 30 days, and 5 within 7 days; Favourable requires at least 10 postings and 3 employers with no more than 20% of dated postings from the last 30 days (minimum threshold 2); other sufficiently supported samples are Competitive.",
       "Pay uses each disclosed range midpoint. Annualization assumes 2,080 hours, 52 weeks, or 12 months per year. Undisclosed, predicted, one-sided, incompatible currency, and unknown-period pay cannot contribute to the annual statistics.",
       "The requested currency is used when supplied. Otherwise, the most common comparable currency is used. No exchange rates are applied.",
       "Quartiles use inclusive interpolation. With one comparable posting the quartiles describe that sole midpoint.",
-      "Skill counts use up to 1800 characters per posting. The model processes at most 16 postings per batch. Explicit names are verified against the excerpt and counted once per posting after alias mapping.",
-      "Treat the job title and any recommended skills as directional for this sample."
+      "Skill counts use up to 1800 characters per posting. The model processes at most 25 postings per batch. Explicit names are verified against the excerpt and counted once per posting after alias mapping."
     ]
   },
   "sources": [
     {
-      "id": "youth4work:249214",
-      "title": "Senior Software Developer - Python & PHP (GCP)",
-      "employer": "Quantiphi Analytics Solutions Pvt Ltd",
-      "url": "https://www.cos.youth4work.com/quantiphi-analytics-solutions-pvt-ltd/jobs/249214-senior-software-developer---python-php-gcp-in-bangalore",
+      "id": "youth4work:249347",
+      "title": "Senior Software Engineer II- Salesforce",
+      "employer": "First American India Private Limited",
+      "url": "https://www.cos.youth4work.com/first-american-india-private-limited/jobs/249347-senior-software-engineer-ii--salesforce-in-bangalore",
       "location": "Bangalore",
       "posted_date": "2026-11-09",
       "disclosed_pay": false,
-      "comparable_annual_pay": null
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
     },
     {
-      "id": "youth4work:248779",
-      "title": "Associate Software Development Engineer (SDE) Intern",
-      "employer": "Hevo Data",
-      "url": "https://www.cos.youth4work.com/hevo-data/jobs/248779-associate-software-development-engineer-sde-intern-in-bangalore",
+      "id": "youth4work:249343",
+      "title": "Senior Software Engineer I- SDET",
+      "employer": "First American India Private Limited",
+      "url": "https://www.cos.youth4work.com/first-american-india-private-limited/jobs/249343-senior-software-engineer-i--sdet-in-bangalore",
       "location": "Bangalore",
       "posted_date": "2026-11-09",
       "disclosed_pay": false,
-      "comparable_annual_pay": null
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
     },
     {
-      "id": "youth4work:248398",
-      "title": "Software Development Engineer in Test, SASE",
-      "employer": "netskope",
-      "url": "https://www.cos.youth4work.com/netskope/jobs/248398-software-development-engineer-in-test-sase-in-bangalore",
+      "id": "youth4work:249342",
+      "title": "Software Engineer",
+      "employer": "First American India Private Limited",
+      "url": "https://www.cos.youth4work.com/first-american-india-private-limited/jobs/249342-software-engineer-in-bangalore",
       "location": "Bangalore",
       "posted_date": "2026-11-09",
       "disclosed_pay": false,
-      "comparable_annual_pay": null
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:249341",
+      "title": "Software Engineer II",
+      "employer": "First American India Private Limited",
+      "url": "https://www.cos.youth4work.com/first-american-india-private-limited/jobs/249341-software-engineer-ii-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:249331",
+      "title": "Senior Software Engineer II",
+      "employer": "First American India Private Limited",
+      "url": "https://www.cos.youth4work.com/first-american-india-private-limited/jobs/249331-senior-software-engineer-ii-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:249277",
+      "title": "Staff Software Engineer",
+      "employer": "Stryker India Pvt Ltd",
+      "url": "https://www.cos.youth4work.com/stryker-india-pvt-ltd/jobs/249277-staff-software-engineer-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:249072",
+      "title": "Senior Software Engineer (Reign)",
+      "employer": "IT and M Pvt Ltd",
+      "url": "https://www.cos.youth4work.com/it-and-m-pvt-ltd/jobs/249072-senior-software-engineer-reign-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:248983",
+      "title": "Sr. Software Engineer",
+      "employer": "JLL",
+      "url": "https://www.cos.youth4work.com/jll/jobs/248983-sr-software-engineer-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:248639",
+      "title": "Senior Software Engineer",
+      "employer": "Aveva",
+      "url": "https://www.cos.youth4work.com/aveva/jobs/248639-senior-software-engineer-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:248552",
+      "title": "Senior System Software Engineer, DRIVE OS - Linux and QNX",
+      "employer": "NVIDIA Graphics",
+      "url": "https://www.cos.youth4work.com/nvidia-graphics/jobs/248552-senior-system-software-engineer-drive-os---linux-and-qnx-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:248543",
+      "title": "System Software Engineer - GPU Profiling",
+      "employer": "NVIDIA Graphics",
+      "url": "https://www.cos.youth4work.com/nvidia-graphics/jobs/248543-system-software-engineer---gpu-profiling-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
+    },
+    {
+      "id": "youth4work:248519",
+      "title": "Senior Platform Software Engineer - Platform Architect",
+      "employer": "NVIDIA Graphics",
+      "url": "https://www.cos.youth4work.com/nvidia-graphics/jobs/248519-senior-platform-software-engineer---platform-architect-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null,
+      "source": "youth4work",
+      "attribution_label": null,
+      "attribution_url": null
     }
   ]
 }
