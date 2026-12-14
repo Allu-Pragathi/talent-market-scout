@@ -65,7 +65,7 @@ python -m unittest discover -s tests -k AdzunaLiveTests -v
 
 ## Sample briefs
 
-The tracked JSON and Markdown files in `samples/clear-request/` and `samples/clarified-request/` are the earlier live Youth4work runs (2 and 12 postings, respectively). New Adzuna CLI runs were completed on 2026-12-14 and saved locally under ignored `runs/final-sample-clear/` and `runs/final-sample-clarified/`. Both returned no disclosed pay, and the clarified run had only 6 in-scope postings, so the tracked samples were left unchanged rather than replacing them with weak evidence. The run outputs include the actual provider postings and Adzuna attribution.
+The JSON and Markdown files in `samples/clear-request/` and `samples/clarified-request/` are the real Adzuna CLI outputs from 2026-12-14. The clear Data Analyst search returned 11 in-scope postings, all dated within 30 days, with no disclosed pay. The clarified Software Engineer search returned 6 in-scope postings, all dated within 30 days (3 within 7 days), with no disclosed pay. The clarified sample is below the target of 12, and neither sample supports a compensation estimate. Each folder's README records the request, any clarification, and the sample limitations.
 
 ## Live validation
 
@@ -109,8 +109,8 @@ Both used `--provider adzuna --target 12`, the local `.env`, and Gemini. The fir
 | Data Analyst, Bangalore | 11 | 11 | 0 / 11 | 1 | Weak compensation evidence; 11 identifiable employers |
 | Engineer, Karnataka → Software Engineer, Bangalore | 6 | 6 | 0 / 6 | 1 | Thin sample; provisional outlook |
 
-These are full agent runs with real Adzuna postings, not estimates of market supply. The weak outputs are kept in local ignored `runs/` folders and were not copied over the tracked sample briefs.
+These are full agent runs with real Adzuna postings, not estimates of market supply. The two sample briefs below use the corresponding outputs from these runs.
 
 ## Test results
 
-On 2026-12-14, all 41 test cases were exercised across a full-suite run and a network-enabled rerun of `test_graph.py`. In the network-enabled graph run, 19 of 20 tests passed. The Adzuna live check passed and found 20 Bangalore/Bengaluru Data Analyst matches on page one. Both Himalayas graph paths passed: the clear search returned 4 postings and pause/resume returned 17. The Youth4work live check failed because its clear search returned zero postings with no provider error; its pause/resume path was therefore not reached. The live checks use a scripted model and did not call Gemini. The full-suite run in the restricted network environment could not reach the providers, so its live checks failed there; they were not skipped in these runs.
+On 2026-12-14, the regression suite and opt-in live provider checks were run. The Adzuna live check found 20 Bangalore/Bengaluru Data Analyst matches on page one. Both Himalayas graph paths passed: the clear search returned 4 postings and pause/resume returned 17. The Youth4work live test failed because its clear search returned zero postings with no provider error; its pause/resume path was not reached. Live graph checks use a scripted model and did not call Gemini. A full-suite run in the restricted network environment could not reach the providers; the graph tests were rerun with network access.
