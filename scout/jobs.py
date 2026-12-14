@@ -70,22 +70,32 @@ class JobsClient:
         self.last_errors: list[str] = []
         self.last_source_counts: dict[str, int] = {}
         if provider == "multi":
-            self.children = {name: JobsClient(client, name) for name in
-                             ("youth4work", "jobsforceindia", "himalayas", "jobicy", "remoteok", "jobvetta")}
+            providers = ("youth4work", "jobsforceindia", "himalayas", "jobicy", "remoteok", "jobvetta")
+            self.children = {name: JobsClient(client, name) for name in providers}
+            if self.adzuna_id and self.adzuna_key:
+                self.children["adzuna"] = JobsClient(client, "adzuna")
         if provider == "adzuna" and not (self.adzuna_id and self.adzuna_key):
             raise ValueError("Set ADZUNA_APP_ID and ADZUNA_APP_KEY in .env.")
 
     def scope(self, plan: SearchPlan) -> str:
         if self.provider == "multi":
+            adzuna = self.children.get("adzuna")
+            has_adzuna = bool(adzuna and adzuna.adzuna_id and adzuna.adzuna_key)
             if plan["country_code"] == "IN" and plan.get("work_mode") != "remote":
                 providers = "Youth4work and JobsForce India" + (", plus Jobvetta" if self.children["jobvetta"].jobvetta_key else "")
+                if has_adzuna:
+                    providers += ", plus Adzuna"
                 return (f"India city sample from {providers}. JobsForce India supports city and work-mode filters. "
-                        "Remote-only sources are added only for remote requests; Firecrawl/Hirebase remains the seven-day fallback.")
+                        "Every displayed Adzuna ad links to Adzuna attribution. Remote-only sources are added only for remote requests; Firecrawl/Hirebase remains the seven-day fallback.")
             if plan.get("work_mode") != "remote":
+                if has_adzuna:
+                    return f"Adzuna city sample for {plan['location']}, {plan['country_code']}; displayed Adzuna ads are attributed to Adzuna."
                 return "No configured public source provides reliable local postings for this country and work mode. Specify a remote role or an India city search."
             providers = "JobsForce India, Himalayas, Jobicy, and Remote OK" + (", plus Jobvetta" if self.children["jobvetta"].jobvetta_key else "")
+            if has_adzuna:
+                providers += ", plus Adzuna"
             return (f"Remote sample from {providers} where eligible for the requested country. "
-                    "These are remote feeds and do not represent local on-site vacancies; Firecrawl/Hirebase remains the seven-day fallback.")
+                    "Displayed Adzuna ads are attributed to Adzuna. These are remote feeds and do not represent local on-site vacancies; Firecrawl/Hirebase remains the seven-day fallback.")
         if self.provider == "himalayas":
             return (
                 f"Himalayas (https://himalayas.app) supplies remote postings available in "
@@ -99,19 +109,27 @@ class JobsClient:
         if self.provider != "multi":
             return [self]
         mode, country = plan.get("work_mode"), plan["country_code"]
+        adzuna = self.children.get("adzuna")
+        has_adzuna = bool(adzuna and adzuna.adzuna_id and adzuna.adzuna_key)
+
+        def add_adzuna(sources: list[JobsClient]) -> list[JobsClient]:
+            if has_adzuna and adzuna not in sources:
+                sources.append(adzuna)
+            return sources
         if country == "IN" and mode != "remote":
             sources = [self.children["jobsforceindia"], self.children["youth4work"]] if mode is None else [self.children["jobsforceindia"]]
             if self.children["jobvetta"].jobvetta_key:
                 sources.append(self.children["jobvetta"])
-            return sources
+            return add_adzuna(sources)
         if mode == "remote":
             sources = [self.children[n] for n in ("jobsforceindia", "himalayas", "jobicy", "remoteok")]
             if self.children["jobvetta"].jobvetta_key:
                 sources.append(self.children["jobvetta"])
-            return sources
+            return add_adzuna(sources)
+        sources = []
         if self.children["jobvetta"].jobvetta_key:
-            return [self.children["jobvetta"]]
-        return []
+            sources.append(self.children["jobvetta"])
+        return add_adzuna(sources)
 
     def _request(
         self, url: str, *, params: dict | None = None, headers: dict | None = None, body: dict | None = None,
@@ -138,6 +156,7 @@ class JobsClient:
         return payload
 
     def search(self, plan: SearchPlan, title: str, page: int) -> list[Posting]:
+        country = plan["country_code"]
         if self.provider == "multi":
             self.last_errors = []
             self.last_source_counts = {}
@@ -183,7 +202,7 @@ class JobsClient:
             })
             rows = payload.get("jobs") if isinstance(payload, dict) else None
         elif self.provider == "jobicy":
-            if plan["country_code"] == "IN":
+            if country == "IN":
                 geo = "apac"
             else:
                 geo = "anywhere"
@@ -233,7 +252,7 @@ class JobsClient:
                     "app_key": self.adzuna_key,
                     "results_per_page": 20,
                     "what": title,
-                    "where": plan["location"],
+                    "where": "remote" if plan.get("work_mode") == "remote" else plan["location"],
                     "max_days_old": max_age.days,
                 },
             )
@@ -250,6 +269,11 @@ class JobsClient:
             if expires and expires < plan["end_date"]:
                 continue
             posting = self._normalize(row, plan["country_code"])
+            if self.provider == "adzuna" and plan.get("work_mode") == "remote" and posting and not re.search(
+                r"\b(remote|work from home|home-based|home based)\b",
+                f"{posting['location']} {posting['title']} {posting['description']}", re.IGNORECASE,
+            ):
+                continue
             if posting and (
                 posting["posted_date"] is None
                 or plan["start_date"] <= posting["posted_date"] <= plan["end_date"]
@@ -340,7 +364,7 @@ class JobsClient:
             posted = _date(row.get("created"))
             low, high = _salary(row.get("salary_min")), _salary(row.get("salary_max"))
             currency = {"AU": "AUD", "CA": "CAD", "GB": "GBP", "IN": "INR", "US": "USD"}.get(country, "")
-            period = ""
+            period = "annual"
             flag = str(row.get("salary_is_predicted")).lower()
             predicted = {"1": True, "0": False, "true": True, "false": False}.get(flag)
         if not title or urlparse(url).scheme not in {"https", "http"}:
