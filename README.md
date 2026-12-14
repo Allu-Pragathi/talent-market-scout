@@ -57,3 +57,10 @@ To check the Bangalore query against Adzuna with only your Adzuna credentials, r
 $env:SCOUT_LIVE_ADZUNA_TEST = '1'
 python -m unittest discover -s tests -k AdzunaLiveTests -v
 ```
+
+## Assessment submission artifacts
+
+- `samples/clear-request/` contains the clear Data Analyst/Bangalore run (JSON and Markdown).
+- `samples/clarified-request/` contains the Engineer/Karnataka run that pauses, asks for a discipline, and resumes with the answer (JSON and Markdown).
+- `WRITE_UP.md` summarizes the architecture, human-in-the-loop behavior, limitations, and next steps.
+- Record a 2–3 minute walkthrough of the graph, code, and both flows, then include its unlisted video link when submitting.

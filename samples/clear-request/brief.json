@@ -1,0 +1,253 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "summary": [
+    "The search found 2 relevant postings for Data Analyst in the requested market of Bangalore.",
+    "Confidence in demand is low based on 1 identifiable employer and the available posting sample."
+  ],
+  "demand": {
+    "posting_count": 2,
+    "posted_in_last_7_days": 0,
+    "posted_in_last_30_days": 0,
+    "unknown_date_count": 0,
+    "top_employers": [
+      {
+        "name": "Target Corporation",
+        "posting_count": 2,
+        "posting_ids": [
+          "youth4work:248694",
+          "youth4work:248693"
+        ]
+      }
+    ]
+  },
+  "compensation": {
+    "disclosed_count": 0,
+    "disclosure_share": 0.0,
+    "comparable_count": 0,
+    "currency": null,
+    "period": "annual",
+    "median": null,
+    "lower_quartile": null,
+    "upper_quartile": null
+  },
+  "skills": [
+    {
+      "name": "Decision Making",
+      "posting_count": 2,
+      "posting_ids": [
+        "youth4work:248694",
+        "youth4work:248693"
+      ]
+    },
+    {
+      "name": "SQL Server",
+      "posting_count": 2,
+      "posting_ids": [
+        "youth4work:248694",
+        "youth4work:248693"
+      ]
+    },
+    {
+      "name": "Automation",
+      "posting_count": 1,
+      "posting_ids": [
+        "youth4work:248693"
+      ]
+    },
+    {
+      "name": "Data Analysis",
+      "posting_count": 1,
+      "posting_ids": [
+        "youth4work:248693"
+      ]
+    },
+    {
+      "name": "Data Science",
+      "posting_count": 1,
+      "posting_ids": [
+        "youth4work:248694"
+      ]
+    }
+  ],
+  "insights": [
+    {
+      "statement": "The search returned 2 relevant postings from 1 identifiable employer.",
+      "confidence": "Low",
+      "posting_count": 2,
+      "posting_ids": [
+        "youth4work:248694",
+        "youth4work:248693"
+      ]
+    },
+    {
+      "statement": "Postings dated within the last 30 days total 0, including 0 in the last 7 days.",
+      "confidence": "Low",
+      "posting_count": 2,
+      "posting_ids": [
+        "youth4work:248694",
+        "youth4work:248693"
+      ]
+    },
+    {
+      "statement": "Numeric pay was disclosed in 0 of 2 postings.",
+      "confidence": "Low",
+      "posting_count": 2,
+      "posting_ids": [
+        "youth4work:248694",
+        "youth4work:248693"
+      ]
+    },
+    {
+      "statement": "Target Corporation appears in 2 postings, the largest count in the sample.",
+      "confidence": "Low",
+      "posting_count": 2,
+      "posting_ids": [
+        "youth4work:248694",
+        "youth4work:248693"
+      ]
+    },
+    {
+      "statement": "Comparable annual pay could not be estimated from the retrieved postings.",
+      "confidence": "Low",
+      "posting_count": 0,
+      "posting_ids": []
+    },
+    {
+      "statement": "Decision Making is among the most requested skills, with 2 supporting postings.",
+      "confidence": "Low",
+      "posting_count": 2,
+      "posting_ids": [
+        "youth4work:248694",
+        "youth4work:248693"
+      ]
+    }
+  ],
+  "recommendations": {
+    "job_title": "Data Analyst",
+    "salary_band": null,
+    "salary_rationale": "A recommended band needs at least five comparable postings across three identifiable employers.",
+    "skills": [
+      "Decision Making",
+      "SQL Server"
+    ]
+  },
+  "hiring_outlook": {
+    "rating": "Competitive",
+    "reason": "Competitive is provisional because the small posting sample cannot establish hiring difficulty or candidate supply."
+  },
+  "run_notes": {
+    "original_request": "Data Analyst, Bangalore",
+    "clarification": [],
+    "provider_scope": "Youth4work postings for Bangalore. The public feed covers Indian cities.",
+    "search_window": "2026-09-13 to 2026-12-12",
+    "postings_analyzed": 2,
+    "skill_postings_analyzed": 2,
+    "analysis_batches": 1,
+    "search_attempts": [
+      {
+        "plan": {
+          "titles": [
+            "data analyst",
+            "data analysis specialist",
+            "data analytics associate"
+          ],
+          "location": "Bangalore",
+          "country_code": "IN",
+          "start_date": "2026-11-12",
+          "end_date": "2026-12-12",
+          "target": 12
+        },
+        "queries": [
+          {
+            "title": "data analyst",
+            "page": 1
+          }
+        ],
+        "new_postings": 0,
+        "errors": []
+      },
+      {
+        "plan": {
+          "titles": [
+            "data analyst",
+            "data analysis specialist",
+            "data analytics associate"
+          ],
+          "location": "Bangalore",
+          "country_code": "IN",
+          "start_date": "2026-10-13",
+          "end_date": "2026-12-12",
+          "target": 12
+        },
+        "queries": [
+          {
+            "title": "data analyst",
+            "page": 1
+          }
+        ],
+        "new_postings": 2,
+        "errors": []
+      },
+      {
+        "plan": {
+          "titles": [
+            "data analyst",
+            "data analysis specialist",
+            "data analytics associate"
+          ],
+          "location": "Bangalore",
+          "country_code": "IN",
+          "start_date": "2026-09-13",
+          "end_date": "2026-12-12",
+          "target": 12
+        },
+        "queries": [
+          {
+            "title": "data analysis specialist",
+            "page": 1
+          },
+          {
+            "title": "data analytics associate",
+            "page": 1
+          }
+        ],
+        "new_postings": 0,
+        "errors": []
+      }
+    ],
+    "assumptions": [
+      "Found 2 relevant unique postings against a target of 12.",
+      "Counts describe the provider sample. They do not estimate total market vacancies or candidate supply.",
+      "Recent dates are provider-reported posting or update dates, measured from the search end date.",
+      "Confidence is Low below 10 supporting postings or 3 identifiable employers, Medium from 10 and 3, and High from 30 and 5. These are sample-size safeguards, not statistical guarantees.",
+      "Pay uses each disclosed range midpoint. Annualization assumes 2,080 hours, 52 weeks, or 12 months per year. Undisclosed, predicted, one-sided, incompatible currency, and unknown-period pay cannot contribute to the annual statistics.",
+      "The requested currency is used when supplied. Otherwise, the most common comparable currency is used. No exchange rates are applied.",
+      "Quartiles use inclusive interpolation. With one comparable posting the quartiles describe that sole midpoint.",
+      "Skill counts use up to 1800 characters per posting. The model processes at most 16 postings per batch. Explicit names are verified against the excerpt and counted once per posting after alias mapping.",
+      "Treat the job title and any recommended skills as directional for this sample."
+    ]
+  },
+  "sources": [
+    {
+      "id": "youth4work:248694",
+      "title": "Lead Data Analyst",
+      "employer": "Target Corporation",
+      "url": "https://www.cos.youth4work.com/target-corporation/jobs/248694-lead-data-analyst-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null
+    },
+    {
+      "id": "youth4work:248693",
+      "title": "Sr Data Analyst",
+      "employer": "Target Corporation",
+      "url": "https://www.cos.youth4work.com/target-corporation/jobs/248693-sr-data-analyst-in-bangalore",
+      "location": "Bangalore",
+      "posted_date": "2026-11-09",
+      "disclosed_pay": false,
+      "comparable_annual_pay": null
+    }
+  ]
+}
