@@ -71,7 +71,7 @@ python -m unittest discover -s tests -k AdzunaLiveTests -v
 
 ## Live validation
 
-Ten role/location pairs were run locally on 2026-12-14 using Gemini `gemini-3.1-flash-lite`, the Youth4work jobs API, a target of 12 postings, and the search-plan approval flow. This was not run against the Vercel website. The table reports the full run result, including failures; no sample results were invented.
+Ten role/location pairs were run locally on 2026-12-14 using Gemini `gemini-3.1-flash-lite`, the Youth4work jobs API, a target of 12 postings, and the search-plan approval flow. This 10-pair batch was not run against the Vercel website. The table reports the full run result, including failures; no sample results were invented.
 
 | Request | Result | Pay disclosed | Elapsed |
 |---|---:|---:|---:|
@@ -86,4 +86,9 @@ Ten role/location pairs were run locally on 2026-12-14 using Gemini `gemini-3.1-
 | Software Engineer, Gurugram | Did not complete: Gemini HTTP 429 | Not available | 0.74 s |
 | Product Analyst, Kolkata | Did not complete: Gemini HTTP 429 | Not available | 0.73 s |
 
-Three of ten pairs produced completed briefs, totaling 14 postings; none disclosed pay. Seven runs stopped at Gemini's free-tier per-minute request limit before producing a brief. The two sample pairs are the completed clear and clarified runs. The Firecrawl fallback was disabled during these runs to conserve its credits. These results are a small validation sample, not a claim about total market supply. The 10-run check used the local `.env`; the deployed Vercel environment was not tested or changed.
+Three of ten pairs produced completed briefs, totaling 14 postings; none disclosed pay. Seven runs stopped at Gemini's free-tier per-minute request limit before producing a brief. The two sample pairs are the completed clear and clarified runs. The Firecrawl fallback was disabled during these runs to conserve its credits. These results are a small validation sample, not a claim about total market supply. The 10-run check used the local `.env`; those runs did not test or change Vercel.
+
+
+### Separate live production check
+
+On 2026-12-14, `Data Analyst in Bangalore` completed on the live Vercel website after the search-plan approval pause was resumed. It returned 48 postings, with pay disclosed in 4, in 15.57 seconds. The brief reported an India city provider scope including Youth4work, JobsForce India, and Adzuna; this is the reported scope, not a per-provider posting count. This was one live check, separate from the 10 local runs above.
