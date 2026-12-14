@@ -101,16 +101,3 @@ These were direct Adzuna API checks using the local `.env` credentials, one page
 | Business Analyst, Berlin | Germany | 20 | 4 / 20 | 1 |
 
 The international checks used exactly five Adzuna requests total. They are first-page samples, not estimates of total country or city market supply. No further Adzuna requests were made after this five-call cap.
-
-### Local 10-pair batch
-
-Ten role/location pairs were run locally on 2026-12-14 using Gemini `gemini-3.1-flash-lite`, the Youth4work jobs API, a target of 12 postings, and the search-plan approval flow. This batch was not run against the Vercel website. The table lists completed briefs; failed requests are summarized below.
-
-| Request | Result | Pay disclosed | Elapsed |
-|---|---:|---:|---:|
-| Data Analyst, Bangalore | 2 postings | 0 / 2 | 9.83 s |
-| Engineer, Karnataka → Software Engineer, Bangalore | 12 postings | 0 / 12 | 9.07 s |
-| Python Developer, Hyderabad | 0 postings; completed after one Gemini 429 and retry | 0 / 0 | 14.22 s total |
-
-Three of ten pairs produced completed briefs, totaling 14 postings; none disclosed pay. The other seven requests stopped after Gemini returned HTTP 429 before producing a brief. The response details needed to identify the exact quota metric were not retained, so this report does not claim whether the limit was requests per minute, tokens per minute, requests per day, or spend-based. The Python Developer run also received one 429, then retried and completed with zero postings. The two sample pairs are the completed clear and clarified runs. The Firecrawl fallback was disabled during these runs to conserve its credits. These results are a small validation sample, not a claim about total market supply. The local 10-run check used the local `.env`; it is separate from the Vercel check above.
-
