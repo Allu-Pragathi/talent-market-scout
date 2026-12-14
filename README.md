@@ -73,7 +73,7 @@ python -m unittest discover -s tests -k AdzunaLiveTests -v
 
 ### Batch 1 — India production searches (Vercel)
 
-Three India role/location searches were completed on 2026-12-14 through `https://talent-market-scout-nine.vercel.app`. All three completed without a Gemini 429. Times include approval/clarification resumes.
+Three India role/location searches were completed on 2026-12-14 through `https://talent-market-scout-nine.vercel.app`. All three completed without a Gemini 429. Times include approval/clarification resumes and are individual run times, not the time between searches.
 
 | Request | Result | Pay disclosed | Elapsed | Notes |
 |---|---:|---:|---:|---|
@@ -81,7 +81,7 @@ Three India role/location searches were completed on 2026-12-14 through `https:/
 | Engineer, Karnataka → Software Engineer, Bangalore | 50 postings | 7 / 50 | 24.20 s | Clarification and plan approval resumed; sources: 47 Adzuna, 3 Youth4work |
 | Python Developer, Bangalore | 42 postings | 22 / 42 | 15.02 s | 6 posted in last 7 days; all 42 returned postings were Adzuna |
 
-This is one spaced batch of three production searches, not evidence that the API permits exactly three searches per minute. A full search can make multiple model and provider requests.
+This small batch does not establish a limit of exactly three searches per minute. A full search can make multiple model and provider requests.
 
 ### Batch 2 — International Adzuna checks (three one-page requests)
 
