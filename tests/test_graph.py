@@ -153,7 +153,7 @@ class GraphTests(unittest.TestCase):
         class ManyJobs(JobsClient):
             def search(self, plan, title, page):
                 return [{
-                    "id": f"many:{index}", "title": "Senior Data Analyst", "employer": f"Employer {index % 7}",
+                    "id": f"many:{index}", "title": f"Senior Data Analyst {index}", "employer": f"Employer {index % 7}",
                     "url": f"https://example.com/jobs/{index}", "location": "Bangalore",
                     "description": "Python and SQL", "posted_date": "2026-12-10", "salary_min": None,
                     "salary_max": None, "salary_currency": None, "salary_period": None,

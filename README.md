@@ -46,7 +46,9 @@ Use `--provider himalayas` for a direct remote search without a jobs API key. Th
 
 Confidence is Low below 10 supporting postings or 3 employers, Medium from 10 postings and 3 employers, and High from 30 postings and 5 employers. Counts describe the retrieved sample. Pay disclosure includes positive numeric pay to separate it from eligibility for a salary midpoint. Comparable pay uses ranges with known periods and a single currency, annualized as documented in each brief. A recommended salary band requires five comparable postings across three employers.
 
-Hiring outlook is an **employer-side proxy**, not a measured vacancy difficulty or candidate-supply estimate. Samples are marked Thin when they have fewer than 10 postings, fewer than 3 identifiable employers, or fewer than 10 dated postings; thin samples receive a provisional Competitive label. With sufficient evidence, Hard to fill requires at least 30 postings, 5 employers, 15 dated postings from the last 30 days, and 5 from the last 7 days. Favourable requires at least 10 postings and 3 employers, with no more than 20% of dated postings from the last 30 days (minimum threshold 2). Other sufficiently supported samples are Competitive. These are transparent directional rules, not statistical guarantees.
+Hiring outlook is an **employer-side proxy**, not a measured vacancy difficulty or candidate-supply estimate. A non-provisional rating needs at least 10 postings dated within the last 30 days. Hard to fill keeps the existing threshold: at least 30 total postings, 5 identifiable employers, 15 postings from the last 30 days, and 5 from the last 7 days. Favourable requires 10–19 recent-30-day postings across at most 7 employers. Other sufficiently supported samples are Competitive. Older postings alone can never produce Favourable; samples with insufficient recent evidence are marked provisional. These are transparent directional rules, not statistical guarantees.
+
+Employer names drop common legal suffixes (Inc, Ltd, LLC, LLP, PLC, Corp, Corporation, Company, Co, GmbH, AG, Pvt, Private). A small alias list merges Google/Alphabet, Microsoft, Facebook/Meta, AWS/Amazon Web Services, and Amazon.com Services LLC/Amazon. Reposts with the same normalized title, employer, and location count once; the newest dated copy is retained, and the removed count is reported. Postings outside the approved city or state scope are excluded. Median, quartiles, and salary bands require at least five comparable salaries; below five, outputs show only the observed annualized midpoint values. Generic skills including coding and testing are filtered. Skill coverage is measured over postings with analyzed descriptions, and coverage below 20% is labelled directional. Demand, recency, pay, and skills findings are always retained in the brief. If validated AI narrative generation fails after one retry, computed template text is used.
 
 ## Part 1 checks
 
@@ -61,13 +63,9 @@ $env:SCOUT_LIVE_ADZUNA_TEST = '1'
 python -m unittest discover -s tests -k AdzunaLiveTests -v
 ```
 
-## Assessment submission artifacts
+## Sample briefs
 
-- `samples/clear-request/` contains a live Data Analyst/Bangalore run in JSON and Markdown.
-- `samples/clarified-request/` contains a live Engineer/Karnataka run that asks for the specialty, resumes as Software Engineer in Bangalore, and saves JSON and Markdown briefs with the clarification in the run notes.
-- `WRITE_UP.md` covers architecture, both human-in-the-loop pauses, failure modes, and next steps. The submission form accepts a Google Doc, a Markdown file, or a hosted PDF; the candidate plans to provide the Google Drive copy.
-- The form requires a 2–3 minute walkthrough **video** showing the graph, code, and design decisions. A separate script is preparation material, not a substitute for the video.
-- Before submission, verify the public repository and Drive/video links open without permission blocks. Never commit API keys, `.env` secrets, or the confidential assessment PDF.
+The tracked JSON and Markdown files in `samples/clear-request/` and `samples/clarified-request/` are the earlier live Youth4work runs (2 and 12 postings, respectively). New Adzuna CLI runs were completed on 2026-12-14 and saved locally under ignored `runs/final-sample-clear/` and `runs/final-sample-clarified/`. Both returned no disclosed pay, and the clarified run had only 6 in-scope postings, so the tracked samples were left unchanged rather than replacing them with weak evidence. The run outputs include the actual provider postings and Adzuna attribution.
 
 ## Live validation
 
@@ -100,4 +98,19 @@ These were direct Adzuna API checks using the local `.env` credentials, one page
 | Data Engineer, Sydney | Australia | 20 | 7 / 20 | 1 |
 | Business Analyst, Berlin | Germany | 20 | 4 / 20 | 1 |
 
-The international checks used exactly five Adzuna requests total. They are first-page samples, not estimates of total country or city market supply. No further Adzuna requests were made after this five-call cap.
+The international checks used exactly five Adzuna requests total. They are first-page samples, not estimates of total country or city market supply. Two additional full CLI Adzuna searches were later run for the submission samples; each used one recorded search page. They are reported separately below.
+
+### Batch 4 — Full local Adzuna CLI sample runs
+
+Both used `--provider adzuna --target 12`, the local `.env`, and Gemini. The first request was `Data Analyst, Bangalore`. The second request was `Engineer, Karnataka`, clarified as `Software Engineer in Bangalore`; the user approved the proposed plan before retrieval.
+
+| Request | In-scope postings | Last 30 days | Pay disclosed | Reposts removed | Assessment |
+|---|---:|---:|---:|---:|---|
+| Data Analyst, Bangalore | 11 | 11 | 0 / 11 | 1 | Weak compensation evidence; 11 identifiable employers |
+| Engineer, Karnataka → Software Engineer, Bangalore | 6 | 6 | 0 / 6 | 1 | Thin sample; provisional outlook |
+
+These are full agent runs with real Adzuna postings, not estimates of market supply. The weak outputs are kept in local ignored `runs/` folders and were not copied over the tracked sample briefs.
+
+## Test results
+
+`.\.venv\Scripts\python.exe -m unittest discover -s tests -v` completed with 41 tests: 38 passed and 3 opt-in live API tests skipped.

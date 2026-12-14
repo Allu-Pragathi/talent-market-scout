@@ -13,18 +13,18 @@ from scout.structured import MalformedStructuredOutputError
 
 def posting(number, *, description="PostgreSQL and Python", low=None, high=None, period=None, currency=None, predicted=None):
     return {
-        "id": f"job-{number}", "title": "Data Analyst", "employer": f"Employer {number % 6}",
+        "id": f"job-{number}", "title": f"Data Analyst {number}", "employer": f"Employer {number % 6}",
         "location": "Bangalore", "url": f"https://example.com/jobs/{number}", "description": description,
         "posted_date": "2026-12-10", "salary_min": low, "salary_max": high, "salary_currency": currency,
         "salary_period": period, "salary_is_predicted": predicted, "source": "fixture",
     }
 
 
-def state(postings, currency=None):
+def state(postings, currency=None, location="Bangalore"):
     return {
-        "original_request": "Data Analyst, Bangalore",
-        "request": {"role": "Data Analyst", "location": "Bangalore", "country_code": "IN", "currency": currency},
-        "plan": {"start_date": "2026-11-12", "end_date": "2026-12-12"},
+        "original_request": f"Data Analyst, {location}",
+        "request": {"role": "Data Analyst", "location": location, "country_code": "IN", "currency": currency},
+        "plan": {"start_date": "2026-11-12", "end_date": "2026-12-12", "location": location},
         "notes": ["Fixture scope"], "postings": postings,
     }
 
@@ -101,14 +101,18 @@ class BriefTests(unittest.TestCase):
         self.assertEqual(brief.compensation.disclosure_share, 5 / 7)
         self.assertEqual(brief.compensation.comparable_count, 2)
         self.assertEqual(brief.compensation.currency, "INR")
-        self.assertEqual(brief.compensation.median, 56000)
-        self.assertEqual(brief.compensation.lower_quartile, 54000)
-        self.assertEqual(brief.compensation.upper_quartile, 58000)
+        self.assertIsNone(brief.compensation.median)
+        self.assertIsNone(brief.compensation.lower_quartile)
+        self.assertIsNone(brief.compensation.upper_quartile)
+        self.assertEqual(brief.compensation.observed_values, [52000.0, 60000.0])
         self.assertIsNone(brief.recommendations.salary_band)
         self.assertEqual(brief.insights[0].confidence, "Low")
         self.assertEqual(MarketBrief.model_validate_json(brief.model_dump_json()), brief)
         markdown = render_markdown(brief)
-        self.assertIn("INR 56,000.00", markdown)
+        self.assertIn("INR 52,000.00", markdown)
+        self.assertNotIn("INR 56,000.00", markdown)
+        self.assertIn("Observed annual midpoints", markdown)
+        self.assertNotIn("Median annual midpoint", markdown)
         self.assertIn("https://example.com/jobs/1", markdown)
 
     def test_empty_brief_and_failed_skill_batch(self):
@@ -128,7 +132,7 @@ class BriefTests(unittest.TestCase):
                 batch = json.loads(messages[-1][1])
                 self.batch_sizes.append(len(batch))
                 return SkillBatch(postings=[ExtractedSkills(
-                    row=item["row"], skills=["Decision Making", "Problem Solving", "Python"]
+                    row=item["row"], skills=["Decision Making", "Problem Solving", "Coding", "Testing", "Python"]
                 ) for item in batch])
 
         brief = analyze_market(GenericSkillModel(), state([posting(1, description="Decision Making, Problem Solving, Python")]))
@@ -161,6 +165,12 @@ class BriefTests(unittest.TestCase):
 
         stale = [posting(index) | {"posted_date": "2026-10-01"} for index in range(20)]
         favourable = analyze_market(model, state(stale))
+        self.assertEqual(favourable.hiring_outlook.rating, "Competitive")
+        self.assertEqual(favourable.hiring_outlook.evidence_level, "Thin")
+        self.assertIn("provisional", favourable.hiring_outlook.reason)
+
+        favourable_sample = [posting(index) | {"posted_date": "2026-12-05"} for index in range(12)]
+        favourable = analyze_market(model, state(favourable_sample))
         self.assertEqual(favourable.hiring_outlook.rating, "Favourable")
 
         middle = [posting(index) | {"posted_date": "2026-12-05"} for index in range(20)]
@@ -192,9 +202,102 @@ class BriefTests(unittest.TestCase):
                 )
 
         model = UnsupportedNumberModel()
-        with self.assertRaisesRegex(MalformedStructuredOutputError, "brief narrative after one retry"):
-            analyze_market(model, state([posting(1)]))
+        brief = analyze_market(model, state([posting(1)]))
         self.assertEqual(model.narrative_calls, 2)
+        self.assertGreaterEqual(len(brief.summary), 2)
+        self.assertTrue(brief.insights)
+
+    def test_reposts_are_removed_after_employer_and_location_normalization(self):
+        first = posting(1) | {"employer": "Acme Technologies, Inc.", "title": "Data Analyst II"}
+        repost = posting(2) | {"employer": "Acme Technologies LLC", "title": "Data-Analyst II", "posted_date": "2026-12-11"}
+        separate = posting(3) | {"employer": "Google LLC", "title": "Software Engineer"}
+        alias_repost = posting(4) | {"employer": "Alphabet Inc.", "title": "Software Engineer"}
+        brief = analyze_market(SkillModel(), state([first, repost, separate, alias_repost]))
+        self.assertEqual(brief.demand.posting_count, 2)
+        self.assertEqual(brief.run_notes.duplicate_postings_removed, 2)
+        self.assertEqual(brief.demand.top_employers[0].name, "Acme Technologies")
+        self.assertIn("**Reposts removed:** 2", render_markdown(brief))
+
+    def test_out_of_scope_postings_are_dropped_and_not_counted_as_reposts(self):
+        items = [posting(1), posting(2) | {"location": "Hyderabad, Telangana"}]
+        brief = analyze_market(SkillModel(), state(items))
+        self.assertEqual(brief.demand.posting_count, 1)
+        self.assertEqual(brief.run_notes.duplicate_postings_removed, 0)
+        self.assertEqual([item.location for item in brief.sources], ["Bangalore"])
+
+    def test_state_scope_keeps_in_state_city_and_drops_other_state(self):
+        in_state = posting(1) | {"location": "Bengaluru, Karnataka, India"}
+        out_of_state = posting(2) | {"location": "Hyderabad, Telangana, India"}
+        brief = analyze_market(SkillModel(), state([in_state, out_of_state], location="Karnataka"))
+        self.assertEqual(brief.demand.posting_count, 1)
+        self.assertEqual(brief.sources[0].location, "Bengaluru, Karnataka, India")
+
+    def test_sparse_salary_values_are_visible_but_statistics_are_hidden(self):
+        items = [posting(i, low=50000 * i, high=50000 * i, period="annual", currency="INR") for i in range(1, 5)]
+        brief = analyze_market(SkillModel(), state(items))
+        self.assertIsNone(brief.compensation.median)
+        self.assertEqual(brief.compensation.observed_values, [50000, 100000, 150000, 200000])
+        self.assertIn("INR 200,000.00", render_markdown(brief))
+
+    def test_sparse_salary_narrative_cannot_reintroduce_median_claim(self):
+        class MedianClaimModel(SkillModel):
+            @staticmethod
+            def write_narrative(messages):
+                payload = json.loads(messages[-1][1])
+                return BriefNarrative(summary=["The median is a useful market signal.", "Observed sample only."],
+                                      insights=[NarrativeInsight(fact_id=fact["id"], statement=fact["statement"])
+                                                for fact in payload["facts"]],
+                                      suggested_title=payload["title_candidates"][0])
+        brief = analyze_market(MedianClaimModel(), state([posting(1, low=50000, high=50000,
+                                                                    period="annual", currency="INR")]))
+        self.assertNotIn("median", " ".join(brief.summary).casefold())
+        self.assertNotIn("quartile", " ".join(item.statement for item in brief.insights).casefold())
+
+    def test_skill_coverage_is_computed_and_low_coverage_is_directional(self):
+        class SparseSkillModel(SkillModel):
+            def extract(self, messages):
+                rows = json.loads(messages[-1][1])
+                return SkillBatch(postings=[ExtractedSkills(row=row["row"], skills=["Python"] if row["row"] == 0 else [])
+                                             for row in rows])
+        brief = analyze_market(SparseSkillModel(), state([posting(i) for i in range(10)]))
+        python = next(skill for skill in brief.skills if skill.name == "Python")
+        self.assertEqual(python.coverage, 0.1)
+        self.assertTrue(python.directional)
+        self.assertIn("10% coverage", brief.insights[-1].statement)
+
+    def test_core_four_insights_remain_when_model_omits_them(self):
+        class OmittingModel(SkillModel):
+            @staticmethod
+            def write_narrative(messages):
+                payload = json.loads(messages[-1][1])
+                fact = payload["facts"][3]
+                return BriefNarrative(summary=[fact["statement"], "Sample summary."],
+                                      insights=[NarrativeInsight(fact_id=fact["id"], statement=fact["statement"])],
+                                      suggested_title=payload["title_candidates"][0])
+        brief = analyze_market(OmittingModel(), state([posting(i) for i in range(12)]))
+        joined = " ".join(item.statement for item in brief.insights)
+        self.assertIn("search returned", joined)
+        self.assertIn("last 30 days", joined)
+        self.assertIn("pay was disclosed", joined)
+        self.assertIn("coverage", joined)
+
+    def test_directional_run_note_uses_overall_evidence_not_first_insight(self):
+        class LowSkillFirst(SkillModel):
+            @staticmethod
+            def write_narrative(messages):
+                payload = json.loads(messages[-1][1])
+                fact = payload["facts"][-1]
+                return BriefNarrative(summary=[payload["facts"][0]["statement"], fact["statement"]],
+                                      insights=[NarrativeInsight(fact_id=fact["id"], statement=fact["statement"])],
+                                      suggested_title=payload["title_candidates"][0])
+            def extract(self, messages):
+                rows = json.loads(messages[-1][1])
+                return SkillBatch(postings=[ExtractedSkills(row=row["row"], skills=["Python"] if row["row"] == 0 else [])
+                                             for row in rows])
+        brief = analyze_market(LowSkillFirst(), state([posting(i) for i in range(12)]))
+        self.assertEqual(brief.hiring_outlook.evidence_level, "Moderate")
+        self.assertFalse(any("Treat the job title and any recommended skills as directional" in note
+                             for note in brief.run_notes.assumptions))
 
     def test_salary_band_from_five_monthly_postings(self):
         postings = [posting(i, low=10_000 * i, high=10_000 * i, currency="INR", period="monthly")

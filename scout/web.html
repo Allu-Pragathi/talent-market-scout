@@ -114,14 +114,15 @@ function display(data) {
   const recommendation=node('section',undefined,'intro-recommendations');recommendation.append(node('h3','What to do next'));
   const recs=node('ul',undefined,'recommendation-list');
   const salary=r.salary_band?r.salary_band.currency+' '+Math.round(r.salary_band.minimum).toLocaleString()+'–'+Math.round(r.salary_band.maximum).toLocaleString()+' annual':r.salary_rationale;
-  for(const text of ['Suggested title: '+r.job_title,'Salary guidance: '+salary,'Comparable pay: '+(c.median===null?'not available':c.currency+' '+Math.round(c.median).toLocaleString()+' annual median'), 'Skills to feature: '+(r.skills.join(', ')||'No recurring skills found in this sample.')])recs.append(node('li',text));
+  const observedPay=(c.observed_values||[]).map(value=>(c.currency||'')+' '+Math.round(value).toLocaleString()).join(', ');
+  for(const text of ['Suggested title: '+r.job_title,'Salary guidance: '+salary,'Comparable pay: '+(c.median===null?(observedPay?'Observed only: '+observedPay:'not available'):c.currency+' '+Math.round(c.median).toLocaleString()+' annual median'), 'Skills to feature: '+(r.skills.join(', ')||'No recurring skills found in this sample.')])recs.append(node('li',text));
   recommendation.append(recs);panel.append(recommendation);
   const metrics=node('div',undefined,'grid');
   const share=c.disclosure_share===null?null:Math.round(c.disclosure_share*100);
   for(const [label,value] of [['Relevant postings',d.posting_count],['Posted in last 7 days',d.posted_in_last_7_days],['Pay disclosed',share===null?'No data':share+'%']]){const card=node('div',label,'metric');card.append(node('span',String(value)));metrics.append(card)}
   panel.append(metrics);
   const charts=node('div',undefined,'viz-grid');
-  charts.append(barChart('Skills appearing in postings',(b.skills||[]).slice(0,6).map(item=>({label:item.name,value:item.posting_count})),'No recurring skills were identified in the available posting descriptions.'));
+  charts.append(barChart('Skills appearing in postings',(b.skills||[]).slice(0,6).map(item=>({label:item.name+' · '+Math.round((item.coverage||0)*100)+'%'+(item.directional?' directional':''),value:item.posting_count})),'No recurring skills were identified in the available posting descriptions.'));
   charts.append(barChart('Employers hiring for this role',(d.top_employers||[]).slice(0,6).map(item=>({label:item.name,value:item.posting_count})),'Employer names were not available in the matching postings.'));
   charts.append(barChart('Pay disclosure',[
     {label:'Pay disclosed',value:c.disclosed_count},
@@ -135,7 +136,7 @@ function display(data) {
   ];
   charts.append(barChart('Posting age',ageRows,'Posting dates were not returned by the available sources.'));
   const salaryCard=node('div',undefined,'viz');salaryCard.append(node('h3','Annual salary range'));
-  if(c.median===null){salaryCard.append(node('p','No comparable disclosed annual salaries were found. '+r.salary_rationale,'empty-note'))}
+  if(c.median===null){salaryCard.append(node('p',observedPay?'Observed annual midpoints: '+observedPay+'.':'No comparable disclosed annual salaries were found. '+r.salary_rationale,'empty-note'))}
   else {
     const currency=c.currency||'INR',format=n=>currency+' '+Math.round(n).toLocaleString();
     salaryCard.append(node('p',format(c.median)+' median · '+c.comparable_count+' comparable postings'));
@@ -168,7 +169,7 @@ function display(data) {
     sourceGrid.append(card);
   }else sourceGrid.append(node('p','No source postings matched the requested role and location.','empty-note'));
   sources.append(sourceGrid);panel.append(sources);
-  const notes=[b.run_notes.provider_scope,...b.run_notes.clarification.map(q=>q.questions.join(' ')+' '+q.answer),...b.run_notes.assumptions,...providerChecks(b),
+  const notes=[b.run_notes.provider_scope,'Reposts removed: '+b.run_notes.duplicate_postings_removed,...b.run_notes.clarification.map(q=>q.questions.join(' ')+' '+q.answer),...b.run_notes.assumptions,...providerChecks(b),
     'Counts describe the retrieved provider sample, not total market vacancies or candidate supply.',
     'Hiring outlook is a directional employer-side proxy; thin evidence is marked above.'];
   const details=node('details'),list=node('ul');details.append(node('summary','Run notes and methodology'));for(const line of notes)list.append(node('li',line));details.append(list);panel.append(details);
